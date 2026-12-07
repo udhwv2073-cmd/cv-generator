@@ -141,3 +141,176 @@ def test_download_name_is_path_safe():
     assert not name.startswith(".")
     assert name.endswith(".pdf")
     assert cv_service.cv_download_name({}, "pdf") == "cv.pdf"
+
+def test_normalize_new_sections_and_periods():
+    data = cv_service.normalize_cv_data(
+        sample_data(
+            experience=[
+                {
+                    "company": "شركة",
+                    "role": "مطور",
+                    "start": "2022",
+                    "current": "1",
+                    "description": "بناء الخدمات",
+                },
+                {"company": "شركة قديمة", "years": "2019 - 2020"},
+            ],
+            education=[
+                {
+                    "institution": "جامعة الملك",
+                    "degree": "بكالوريوس",
+                    "field": "علوم الحاسب",
+                    "years": "2018 - 2022",
+                }
+            ],
+            certificates=[
+                {
+                    "name": "AWS",
+                    "issuer": "Amazon",
+                    "year": "2024",
+                    "url": "https://example.com/cert",
+                }
+            ],
+            languages=[{"name": "الإنجليزية", "level": "متقدم"}],
+            links=[{"label": "GitHub", "url": "https://github.com/example"}],
+            section_order=["summary", "skills", "summary", "experience", "غير معروف"],
+        ),
+        strict=True,
+    )
+
+    first = data["experience"][0]
+    assert first["current"] is True
+    assert first["period"] == "2022 - حتى الآن"
+    assert data["experience"][1]["period"] == "2019 - 2020"
+    assert data["education"][0]["field"] == "علوم الحاسب"
+    assert data["certificates"][0]["url"] == "https://example.com/cert"
+    assert data["languages"] == [{"name": "الإنجليزية", "level": "متقدم"}]
+    assert data["links"] == [{"label": "GitHub", "url": "https://github.com/example"}]
+    assert data["section_order"] == ["summary", "skills", "experience"]
+
+
+def test_format_period_variants():
+    assert cv_service.format_period("2022", "2024", False) == "2022 - 2024"
+    assert cv_service.format_period("2022", "", True) == "2022 - حتى الآن"
+    assert cv_service.format_period("", "", True) == "حتى الآن"
+    assert cv_service.format_period("", "2024", False) == "2024"
+    assert cv_service.format_period("", "", False) == ""
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"projects": [{"title": "x", "url": "javascript:alert(1)"}]},
+        {"certificates": [{"name": "x", "url": "javascript:alert(1)"}]},
+        {"links": [{"url": "javascript:alert(1)"}]},
+    ],
+)
+def test_strict_rejects_unsafe_links(payload):
+    with pytest.raises(cv_service.ValidationError):
+        cv_service.normalize_cv_data(payload, strict=True)
+
+
+def test_lenient_drops_unsafe_links():
+    data = cv_service.normalize_cv_data(
+        {
+            "projects": [{"title": "x", "url": "javascript:alert(1)"}],
+            "certificates": [{"name": "c", "url": "javascript:alert(1)"}],
+            "links": [{"label": "bad", "url": "javascript:alert(1)"}],
+        },
+        strict=False,
+    )
+    assert data["projects"][0]["url"] == ""
+    assert data["certificates"][0]["url"] == ""
+    assert data["links"] == []
+
+
+def test_render_new_sections_respects_custom_order():
+    data = cv_service.normalize_cv_data(
+        sample_data(
+            education=[
+                {
+                    "institution": "جامعة الملك",
+                    "degree": "بكالوريوس",
+                    "field": "علوم الحاسب",
+                    "years": "2018 - 2022",
+                }
+            ],
+            certificates=[{"name": "AWS", "issuer": "Amazon", "year": "2024"}],
+            languages=[{"name": "الإنجليزية", "level": "متقدم"}],
+            links=[{"label": "GitHub", "url": "https://github.com/example"}],
+            section_order=[
+                "languages",
+                "education",
+                "certificates",
+                "links",
+                "summary",
+            ],
+        ),
+        strict=True,
+    )
+    html = cv_service.render_cv_html(data)
+
+    for value in ("الإنجليزية", "جامعة الملك", "AWS", "GitHub"):
+        assert value in html
+    assert (
+        html.index("اللغات")
+        < html.index("التعليم")
+        < html.index("الشهادات")
+        < html.index("الروابط")
+        < html.index("نبذة عني")
+    )
+    assert "المهارات" not in html
+
+
+def test_ats_template_renders():
+    data = cv_service.normalize_cv_data(sample_data(template="ats"), strict=True)
+    html = cv_service.render_cv_html(data)
+    assert "أحمد محمد" in html
+    assert "الخبرات العملية" in html
+
+
+def test_analyze_job_match_is_local_and_reports_gaps():
+    data = cv_service.normalize_cv_data(
+        sample_data(
+            summary="مطور Python و Flask",
+            skills=["Python", "Flask", "Docker"],
+        ),
+        strict=True,
+    )
+    result = cv_service.analyze_job_match(
+        data, "مطلوب مطور Python يجيد Flask و Kubernetes"
+    )
+
+    assert 0 <= result["score"] <= 100
+    assert result["total"] > 0
+    assert "Python" in result["matched"]
+    assert "Kubernetes" in result["missing"]
+
+
+def test_pdf_is_cached_until_html_changes(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_generate_pdf(html_path, pdf_path, *, timeout=60):
+        calls.append(1)
+        Path(pdf_path).write_bytes(b"%PDF-1.4\n" + b"x" * 200 + b"\n%%EOF\n")
+        return True, ""
+
+    monkeypatch.setattr(cv_service, "generate_pdf", fake_generate_pdf)
+
+    html_path = tmp_path / "cv.html"
+    pdf_path = tmp_path / "cv.pdf"
+    data = cv_service.normalize_cv_data(sample_data(), strict=True)
+
+    first = cv_service.generate_cv_files(data, html_path, pdf_path)
+    assert first.pdf_ok is True
+    assert len(calls) == 1
+    assert Path(str(pdf_path) + ".sha256").is_file()
+
+    second = cv_service.generate_cv_files(data, html_path, pdf_path)
+    assert second.pdf_ok is True
+    assert len(calls) == 1
+
+    changed = cv_service.normalize_cv_data(sample_data(name="اسم آخر"), strict=True)
+    third = cv_service.generate_cv_files(changed, html_path, pdf_path)
+    assert third.pdf_ok is True
+    assert len(calls) == 2

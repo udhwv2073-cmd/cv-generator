@@ -1,6 +1,7 @@
 import io
 import json
 import re
+import zipfile
 from pathlib import Path
 
 
@@ -31,6 +32,35 @@ def form_data(token, **overrides):
         "proj_desc[]": ["وصف المشروع"],
     }
     data.update(overrides)
+    return data
+
+
+def full_form_data(token):
+    data = form_data(token)
+    data.update(
+        {
+            "exp_start[]": ["2022"],
+            "exp_end[]": [""],
+            "exp_current[]": ["1"],
+            "exp_description[]": ["بناء الخدمات ومتابعة الإنتاج"],
+            "proj_url[]": ["https://example.com/project"],
+            "edu_institution[]": ["جامعة الملك"],
+            "edu_degree[]": ["بكالوريوس"],
+            "edu_field[]": ["علوم الحاسب"],
+            "edu_years[]": ["2018 - 2022"],
+            "cert_name[]": ["AWS"],
+            "cert_issuer[]": ["Amazon"],
+            "cert_year[]": ["2024"],
+            "cert_url[]": ["https://example.com/cert"],
+            "lang_name[]": ["الإنجليزية"],
+            "lang_level[]": ["متقدم"],
+            "link_label[]": ["GitHub"],
+            "link_url[]": ["https://github.com/example"],
+            "section_order": (
+                "summary,skills,experience,education,certificates,languages,links"
+            ),
+        }
+    )
     return data
 
 
@@ -242,3 +272,101 @@ def test_auth_supports_unicode_password(unicode_auth_app):
     )
     assert response.status_code == 200
     assert "مولّد السيرة الذاتية" in response.get_data(as_text=True)
+
+def test_post_saves_new_sections_and_periods(app, client):
+    token = csrf_token(client)
+    response = client.post("/", data=full_form_data(token))
+    assert response.status_code == 302
+
+    saved = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    assert saved["experience"][0]["period"] == "2022 - حتى الآن"
+    assert saved["experience"][0]["description"] == "بناء الخدمات ومتابعة الإنتاج"
+    assert saved["projects"][0]["url"] == "https://example.com/project"
+    assert saved["education"][0]["institution"] == "جامعة الملك"
+    assert saved["certificates"][0]["name"] == "AWS"
+    assert saved["languages"][0]["name"] == "الإنجليزية"
+    assert saved["links"][0]["url"] == "https://github.com/example"
+    assert saved["section_order"][0] == "summary"
+    assert "projects" not in saved["section_order"]
+
+    html = Path(app.config["HTML_OUTPUT"]).read_text(encoding="utf-8")
+    for value in ("جامعة الملك", "AWS", "الإنجليزية", "GitHub", "بناء الخدمات"):
+        assert value in html
+
+
+def test_preview_post_returns_live_html(client):
+    token = csrf_token(client)
+    response = client.post("/preview", data=full_form_data(token))
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+
+    html = response.get_data(as_text=True)
+    assert "أحمد محمد" in html
+    assert "جامعة الملك" in html
+    assert "الإنجليزية" in html
+
+
+def test_preview_post_requires_csrf(client):
+    response = client.post("/preview", data=full_form_data(""))
+    assert response.status_code == 400
+
+
+def test_analyze_job_endpoint(client):
+    token = csrf_token(client)
+    response = client.post(
+        "/analyze-job",
+        data={
+            "csrf_token": token,
+            "job_description": "مطلوب مطور Python يجيد Flask و Kubernetes",
+            "name": "أحمد محمد",
+            "job_title": "مطور برمجيات",
+            "summary": "مطور Python",
+            "skills": "Python, Flask",
+        },
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["success"] is True
+    assert "Python" in payload["matched"]
+    assert "Kubernetes" in payload["missing"]
+    assert 0 <= payload["score"] <= 100
+
+    empty = client.post(
+        "/analyze-job", data={"csrf_token": token, "job_description": ""}
+    )
+    assert empty.status_code == 400
+    assert empty.get_json()["success"] is False
+
+    too_long = client.post(
+        "/analyze-job",
+        data={"csrf_token": token, "job_description": "س" * 20_001},
+    )
+    assert too_long.status_code == 400
+
+
+def test_download_docx_contains_new_sections(app, client):
+    token = csrf_token(client)
+    client.post("/", data=full_form_data(token))
+
+    response = client.get("/download-docx")
+    assert response.status_code == 200
+    assert "wordprocessingml.document" in response.mimetype
+    assert response.data[:2] == b"PK"
+    assert response.headers["Cache-Control"] == "no-store"
+
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        document_xml = archive.read("word/document.xml").decode("utf-8")
+    for value in ("أحمد محمد", "جامعة الملك", "AWS", "الإنجليزية"):
+        assert value in document_xml
+
+
+def test_download_docx_works_without_saved_data(client):
+    response = client.get("/download-docx")
+    assert response.status_code == 200
+    assert response.data[:2] == b"PK"
+
+
+def test_csp_allows_srcdoc_preview(client):
+    csp = client.get("/").headers["Content-Security-Policy"]
+    assert "frame-src" in csp
+    assert "about:" in csp

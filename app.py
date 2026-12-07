@@ -27,6 +27,7 @@ from flask import (
 )
 
 import cv_service
+import docx_export
 from cv_service import ValidationError
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -153,6 +154,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "img-src 'self' data: http: https:; "
             "style-src 'self' 'unsafe-inline'; "
             "script-src 'self' 'unsafe-inline'; "
+            "frame-src 'self' about: data: blob:; "
             "form-action 'self'; "
             "base-uri 'none'; "
             "frame-ancestors 'none'",
@@ -167,6 +169,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             "has_html": Path(app.config["HTML_OUTPUT"]).is_file(),
             "has_pdf": bool(app.config["PDF_ENABLED"])
             and Path(app.config["PDF_OUTPUT"]).is_file(),
+            "section_labels": cv_service.SECTION_LABELS,
+            "all_sections": list(cv_service.DEFAULT_SECTION_ORDER),
         }
 
     # --------------------------------------------------------------- الصفحات
@@ -252,8 +256,18 @@ def create_app(test_config: dict | None = None) -> Flask:
         flash("تم تسجيل الخروج.", "success")
         return redirect(url_for("index"))
 
-    @app.get("/preview")
+    @app.route("/preview", methods=["GET", "POST"])
     def preview():
+        if request.method == "POST":
+            data = cv_service.normalize_cv_data(
+                _data_from_form(request.form), strict=False
+            )
+            response = app.response_class(
+                cv_service.render_cv_html(data), mimetype="text/html"
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
         path = Path(app.config["HTML_OUTPUT"])
         if not path.is_file():
             abort(404, description="لم يتم توليد السيرة الذاتية بعد.")
@@ -279,6 +293,28 @@ def create_app(test_config: dict | None = None) -> Flask:
             mimetype="application/pdf",
             as_attachment=True,
             download_name=cv_service.cv_download_name(data, "pdf"),
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/download-docx")
+    def download_docx():
+        data = cv_service.load_data(app.config["DATA_FILE"])
+        try:
+            payload = docx_export.build_docx(data)
+        except Exception as exc:  # noqa: BLE001 - نحمي المستخدم من تفاصيل داخلية
+            logger.exception("تعذر إنشاء ملف Word: %s", exc)
+            abort(500, description="تعذر إنشاء ملف Word. راجع سجل الخادم.")
+
+        response = send_file(
+            io.BytesIO(payload),
+            mimetype=(
+                "application/vnd.openxmlformats-officedocument."
+                "wordprocessingml.document"
+            ),
+            as_attachment=True,
+            download_name=cv_service.cv_download_name(data, "docx"),
             max_age=0,
         )
         response.headers["Cache-Control"] = "no-store"
@@ -365,6 +401,26 @@ def create_app(test_config: dict | None = None) -> Flask:
             )
         return jsonify(success=True, pdf=result.pdf_ok, warning=warning)
 
+    @app.post("/analyze-job")
+    def analyze_job():
+        job_description = (request.form.get("job_description") or "").strip()
+        if not job_description:
+            return jsonify(success=False, error="الصق الوصف الوظيفي أولاً."), 400
+        if len(job_description) > 20_000:
+            return (
+                jsonify(
+                    success=False,
+                    error="الوصف الوظيفي أطول من الحد المسموح (20000 حرف).",
+                ),
+                400,
+            )
+
+        data = cv_service.normalize_cv_data(
+            _data_from_form(request.form), strict=False
+        )
+        result = cv_service.analyze_job_match(data, job_description)
+        return jsonify(success=True, **result)
+
     @app.get("/healthz")
     def healthz():
         return jsonify(
@@ -417,29 +473,118 @@ def _data_from_form(form) -> dict:
     def text(name: str) -> str:
         return form.get(name, "")
 
-    companies = form.getlist("exp_company[]")
-    roles = form.getlist("exp_role[]")
-    years = form.getlist("exp_years[]")
-    experience = []
-    for index, company in enumerate(companies):
-        experience.append(
-            {
-                "company": company,
-                "role": roles[index] if index < len(roles) else "",
-                "years": years[index] if index < len(years) else "",
-            }
-        )
+    def values(name: str) -> list[str]:
+        return [str(value) for value in form.getlist(name)]
 
-    titles = form.getlist("proj_title[]")
-    descriptions = form.getlist("proj_desc[]")
-    projects = []
-    for index, title in enumerate(titles):
-        projects.append(
-            {
-                "title": title,
-                "description": descriptions[index] if index < len(descriptions) else "",
-            }
+    def at(items: list[str], index: int) -> str:
+        return items[index] if index < len(items) else ""
+
+    companies = values("exp_company[]")
+    roles = values("exp_role[]")
+    starts = values("exp_start[]")
+    ends = values("exp_end[]")
+    currents = values("exp_current[]")
+    years = values("exp_years[]")
+    exp_descriptions = values("exp_description[]")
+    experience = []
+    for index in range(
+        max(
+            len(companies),
+            len(roles),
+            len(starts),
+            len(ends),
+            len(years),
+            len(exp_descriptions),
         )
+    ):
+        item = {
+            "company": at(companies, index),
+            "role": at(roles, index),
+            "start": at(starts, index),
+            "end": at(ends, index),
+            "current": at(currents, index),
+            "years": at(years, index),
+            "description": at(exp_descriptions, index),
+        }
+        if any(item.values()):
+            experience.append(item)
+
+    titles = values("proj_title[]")
+    descriptions = values("proj_desc[]")
+    project_urls = values("proj_url[]")
+    projects = []
+    for index in range(max(len(titles), len(descriptions), len(project_urls))):
+        item = {
+            "title": at(titles, index),
+            "description": at(descriptions, index),
+            "url": at(project_urls, index),
+        }
+        if any(item.values()):
+            projects.append(item)
+
+    institutions = values("edu_institution[]")
+    degrees = values("edu_degree[]")
+    fields = values("edu_field[]")
+    edu_years = values("edu_years[]")
+    edu_descriptions = values("edu_description[]")
+    education = []
+    for index in range(
+        max(
+            len(institutions),
+            len(degrees),
+            len(fields),
+            len(edu_years),
+            len(edu_descriptions),
+        )
+    ):
+        item = {
+            "institution": at(institutions, index),
+            "degree": at(degrees, index),
+            "field": at(fields, index),
+            "years": at(edu_years, index),
+            "description": at(edu_descriptions, index),
+        }
+        if any(item.values()):
+            education.append(item)
+
+    cert_names = values("cert_name[]")
+    cert_issuers = values("cert_issuer[]")
+    cert_years = values("cert_year[]")
+    cert_urls = values("cert_url[]")
+    certificates = []
+    for index in range(
+        max(len(cert_names), len(cert_issuers), len(cert_years), len(cert_urls))
+    ):
+        item = {
+            "name": at(cert_names, index),
+            "issuer": at(cert_issuers, index),
+            "year": at(cert_years, index),
+            "url": at(cert_urls, index),
+        }
+        if any(item.values()):
+            certificates.append(item)
+
+    lang_names = values("lang_name[]")
+    lang_levels = values("lang_level[]")
+    languages = []
+    for index in range(max(len(lang_names), len(lang_levels))):
+        item = {
+            "name": at(lang_names, index),
+            "level": at(lang_levels, index),
+        }
+        if any(item.values()):
+            languages.append(item)
+
+    link_labels = values("link_label[]")
+    link_urls = values("link_url[]")
+    links = []
+    for index in range(max(len(link_labels), len(link_urls))):
+        item = {
+            "label": at(link_labels, index),
+            "url": at(link_urls, index),
+        }
+        if any(item.values()):
+            links.append(item)
 
     skills_raw = text("skills").replace("،", ",")
     skills = [part.strip() for part in re.split(r"[,،\n]", skills_raw) if part.strip()]
@@ -456,6 +601,11 @@ def _data_from_form(form) -> dict:
         "skills": skills,
         "experience": experience,
         "projects": projects,
+        "education": education,
+        "certificates": certificates,
+        "languages": languages,
+        "links": links,
+        "section_order": form.get("section_order"),
     }
 
 

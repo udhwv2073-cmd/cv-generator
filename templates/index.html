@@ -6,54 +6,117 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>منصة توليد السيرة الذاتية</title>
     <style>
-        :root { --primary: #2b6cb0; --primary-dark: #2c5282; }
+        :root { --primary: #2b6cb0; --primary-dark: #2c5282; --border: #dbe4ee; --bg: #f4f7fb; --text: #1f2937; --muted: #64748b; }
         * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f7fafc; margin: 0; padding: 20px; color: #2d3748; }
-        .container { max-width: 820px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        h1 { text-align: center; color: var(--primary); margin: 0 0 25px; font-size: 26px; }
-        .form-group { margin-bottom: 20px; }
-        label { display: block; font-weight: bold; margin-bottom: 8px; color: #4a5568; }
-        input[type="text"], input[type="email"], input[type="url"], input[type="password"], input[type="color"], textarea, select { width: 100%; padding: 10px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 14px; font-family: inherit; }
-        textarea { resize: vertical; height: 100px; }
-        .row { display: flex; gap: 15px; flex-wrap: wrap; }
-        .row .form-group { flex: 1 1 220px; }
-        .hint { font-size: 12px; color: #718096; margin-top: 5px; }
-        .btn { background: var(--primary); color: white; border: none; padding: 13px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; transition: background 0.2s; }
-        .btn:hover { background: var(--primary-dark); }
-        .btn:focus-visible, .sub-btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #90cdf4; outline-offset: 2px; }
-        .success-box, .warning-box, .error-box { padding: 14px 16px; border-radius: 6px; margin-bottom: 16px; font-weight: bold; border: 1px solid transparent; }
-        .success-box { background: #c6f6d5; color: #22543d; border-color: #9ae6b4; }
-        .warning-box { background: #fefcbf; color: #744210; border-color: #f6e05e; }
-        .error-box { background: #fed7d7; color: #822727; border-color: #feb2b2; }
-        .actions { margin: 0 0 20px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .actions a { flex: 1 1 160px; text-align: center; background: #edf2f7; color: var(--primary); padding: 11px; text-decoration: none; border-radius: 6px; font-weight: bold; }
-        .actions a:hover { background: #e2e8f0; }
-        .dynamic-item { background: #edf2f7; padding: 12px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #e2e8f0; }
-        .dynamic-item input { margin-bottom: 6px; }
-        .dynamic-item input:last-child { margin-bottom: 0; }
-        .sub-btn { background: #4a5568; color: white; border: none; padding: 7px 13px; font-size: 13px; border-radius: 4px; cursor: pointer; margin-top: 5px; }
-        .sub-btn:hover { background: #2d3748; }
-        .top-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; background: #ebf8ff; padding: 10px 15px; border-radius: 6px; }
-        .top-nav a, .top-nav button.link-like { color: var(--primary); text-decoration: none; font-weight: bold; font-size: 14px; background: none; border: none; cursor: pointer; font-family: inherit; padding: 0; }
-        .top-nav .links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-        .divider { color: #a0aec0; }
-        @media (max-width: 600px) {
-            body { padding: 10px; }
-            .container { padding: 18px; }
-            h1 { font-size: 21px; }
-            .row { gap: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 18px; color: var(--text); }
+        .app { max-width: 1400px; margin: 0 auto; }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; background: #fff; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); }
+        .top-nav .brand { font-weight: 800; color: var(--primary); }
+        .top-nav .links { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
+        .top-nav a, .top-nav button.link-like { color: var(--primary); text-decoration: none; font-weight: 700; font-size: 13.5px; background: none; border: none; cursor: pointer; font-family: inherit; padding: 0; }
+        .divider { color: #cbd5e1; }
+        .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); gap: 20px; align-items: start; }
+        .editor { min-width: 0; }
+        .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+        .card h2 { font-size: 17px; margin: 0 0 14px; color: #0f172a; }
+        .form-group { margin-bottom: 14px; }
+        .form-group:last-child { margin-bottom: 0; }
+        label { display: block; font-weight: 700; margin-bottom: 6px; color: #334155; font-size: 13.5px; }
+        input[type="text"], input[type="email"], input[type="url"], input[type="password"], input[type="color"], input[type="file"], textarea, select {
+            width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 14px; font-family: inherit; background: #fff; color: var(--text);
         }
+        textarea { resize: vertical; min-height: 84px; }
+        .row { display: flex; gap: 12px; flex-wrap: wrap; }
+        .row > .form-group { flex: 1 1 210px; }
+        .hint { font-size: 12px; color: var(--muted); margin: 5px 0 0; line-height: 1.5; }
+        .btn { background: var(--primary); color: white; border: none; padding: 13px 20px; font-size: 15px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: 800; transition: background 0.2s; }
+        .btn:hover { background: var(--primary-dark); }
+        .btn:disabled { opacity: 0.6; cursor: wait; }
+        .sub-btn { background: #eef2f7; color: #1e293b; border: 1px solid var(--border); padding: 7px 12px; font-size: 12.5px; border-radius: 7px; cursor: pointer; font-weight: 700; }
+        .sub-btn:hover { background: #e2e8f0; }
+        .danger-btn { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+        .icon-btn { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; padding: 4px 8px; font-size: 12px; color: #475569; }
+        .icon-btn:hover { background: #eef2f7; }
+        .success-box, .warning-box, .error-box { padding: 12px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 700; border: 1px solid transparent; font-size: 13.5px; }
+        .success-box { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        .warning-box { background: #fef9c3; color: #854d0e; border-color: #fde68a; }
+        .error-box { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .actions a { flex: 1 1 130px; text-align: center; background: #eef2f7; color: var(--primary); padding: 10px; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 13px; border: 1px solid var(--border); }
+        .actions a:hover { background: #e2e8f0; }
+        .dynamic-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+        .dynamic-item.dragging { opacity: 0.45; }
+        .dynamic-item.drag-over { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(43,108,176,0.15); }
+        .item-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .drag-handle { cursor: grab; color: #94a3b8; font-weight: 900; letter-spacing: 2px; user-select: none; }
+        .item-actions { display: flex; gap: 5px; }
+        .item-actions button { font-size: 11.5px; padding: 4px 7px; }
+        .dynamic-item input, .dynamic-item textarea, .dynamic-item select { margin-bottom: 7px; background: #fff; }
+        .dynamic-item input:last-child, .dynamic-item textarea:last-child, .dynamic-item select:last-child { margin-bottom: 0; }
+        .section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .section-head h2 { margin: 0; }
+        .photo-layout { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+        .photo-preview { width: 104px; height: 104px; border-radius: 50%; border: 3px solid #e2e8f0; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 28px; overflow: hidden; flex-shrink: 0; }
+        .photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+        .photo-controls { flex: 1 1 260px; min-width: 220px; }
+        .photo-controls input[type="file"] { padding: 7px; background: #f8fafc; }
+        .details-card summary { cursor: pointer; font-weight: 800; color: #0f172a; font-size: 15px; }
+        .section-order-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px dashed #e2e8f0; }
+        .section-order-row:last-child { border-bottom: none; }
+        .section-order-row label { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+        .section-order-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--primary); }
+        .preview-panel { position: sticky; top: 14px; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06); }
+        .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+        .preview-head strong { font-size: 14px; }
+        .preview-status { font-size: 12px; color: var(--muted); }
+        .preview-panel iframe { width: 100%; height: calc(100vh - 118px); min-height: 480px; border: 0; background: #eef3f8; display: block; }
+        .preview-close { display: none; }
+        .preview-fab { display: none; position: fixed; left: 18px; bottom: 18px; z-index: 60; background: var(--primary); color: #fff; border: none; border-radius: 999px; padding: 13px 18px; font-weight: 800; font-family: inherit; font-size: 14px; box-shadow: 0 10px 24px rgba(43,108,176,0.35); cursor: pointer; }
+        .draft-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13.5px; font-weight: 700; }
+        .draft-banner[hidden] { display: none; }
+        .draft-banner .draft-actions { display: flex; gap: 6px; }
+        .draft-banner button { font-size: 12.5px; padding: 6px 10px; }
+        .job-score { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .job-score strong { font-size: 24px; color: var(--primary); }
+        .progress { height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+        .progress > div { height: 100%; width: 0; background: var(--primary); transition: width 0.35s; }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 10px; }
+        .chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #eef2f7; color: #334155; }
+        .chip.good { background: #dcfce7; color: #166534; }
+        .chip.bad { background: #fee2e2; color: #991b1b; }
+        .footer-note { text-align: center; color: var(--muted); font-size: 12px; margin: 18px 0 4px; }
+        .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+        @media (max-width: 1050px) {
+            .workspace { grid-template-columns: 1fr; }
+            .preview-panel { position: fixed; inset: 0; z-index: 80; border-radius: 0; display: none; }
+            .preview-panel.open { display: block; }
+            .preview-panel iframe { height: calc(100vh - 54px); }
+            .preview-close { display: inline-block; }
+            .preview-fab { display: block; }
+        }
+        @media (max-width: 600px) {
+            body { padding: 9px; }
+            .card { padding: 13px; }
+            .row { gap: 0; }
+            .actions a { flex: 1 1 45%; }
+            .preview-head { padding: 8px 10px; }
+        }
+        input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
     </style>
 </head>
 <body>
-    <div class="container">
+    <div class="app">
         <nav class="top-nav" aria-label="روابط سريعة">
-            <span>🌟 مولّد السيرة الذاتية</span>
+            <span class="brand">🌟 مولّد السيرة الذاتية</span>
             <div class="links">
                 <a href="{{ url_for('export_json') }}">📥 تصدير البيانات</a>
                 <span class="divider">|</span>
-                <a href="#" onclick="document.getElementById('importFile').click(); return false;">📤 استيراد بيانات</a>
-                <input type="file" id="importFile" accept=".json,application/json" hidden onchange="uploadJson(this)">
+                <a href="#" id="importLink">📤 استيراد بيانات</a>
+                <input type="file" id="importFile" accept=".json,application/json" hidden>
+                {% if data.get('name') %}
+                <span class="divider">|</span>
+                <a href="{{ url_for('download_docx') }}">📝 تحميل Word</a>
+                {% endif %}
                 {% if auth_enabled and authenticated %}
                 <span class="divider">|</span>
                 <form method="POST" action="{{ url_for('logout') }}" style="display:inline; margin:0;">
@@ -64,172 +127,998 @@
             </div>
         </nav>
 
-        <h1>🛠️ مولّد السيرة الذاتية الاحترافي</h1>
-
-        <div aria-live="polite">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                <div class="{{ 'success-box' if category == 'success' else ('error-box' if category == 'error' else 'warning-box') }}" role="status">{{ message }}</div>
-                {% endfor %}
-            {% endwith %}
+        <div class="draft-banner" id="draftBanner" hidden>
+            <span>يوجد مسودة محفوظة محليًا من تعديل سابق. هل تريد استعادتها؟</span>
+            <div class="draft-actions">
+                <button type="button" class="sub-btn" id="restoreDraft">استعادة المسودة</button>
+                <button type="button" class="sub-btn danger-btn" id="discardDraft">تجاهل</button>
+            </div>
         </div>
 
-        {% if has_html or has_pdf %}
-        <div class="actions">
-            {% if has_html %}<a href="{{ url_for('preview') }}" target="_blank" rel="noopener">📄 استعراض HTML</a>{% endif %}
-            {% if has_pdf %}<a href="{{ url_for('download') }}">⬇️ تحميل PDF</a>{% endif %}
+        <div class="workspace">
+            <main class="editor">
+                <div aria-live="polite">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% for category, message in messages %}
+                        <div class="{{ 'success-box' if category == 'success' else ('error-box' if category == 'error' else 'warning-box') }}" role="status">{{ message }}</div>
+                        {% endfor %}
+                    {% endwith %}
+                </div>
+
+                <div class="actions">
+                    {% if has_html %}<a href="{{ url_for('preview') }}" target="_blank" rel="noopener">📄 استعراض HTML</a>{% endif %}
+                    {% if has_pdf %}<a href="{{ url_for('download') }}">⬇️ تحميل PDF</a>{% endif %}
+                    {% if data.get('name') %}<a href="{{ url_for('download_docx') }}">📝 تحميل Word</a>{% endif %}
+                </div>
+
+                <form method="POST" action="{{ url_for('index') }}" id="cv-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>🧾 البيانات الأساسية</h2>
+                            <span class="preview-status" id="autosaveStatus" aria-live="polite"></span>
+                        </div>
+
+                        <div class="row">
+                            <div class="form-group">
+                                <label for="template">اختر القالب:</label>
+                                {% set selected_template = data.get('template', 'modern') %}
+                                <select id="template" name="template">
+                                    <option value="modern" {% if selected_template == 'modern' %}selected{% endif %}>عصري (Modern)</option>
+                                    <option value="classic" {% if selected_template == 'classic' %}selected{% endif %}>كلاسيكي (Classic)</option>
+                                    <option value="ats" {% if selected_template == 'ats' %}selected{% endif %}>متوافق مع ATS</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="primary_color">اللون الرئيسي للقالب:</label>
+                                <input type="color" id="primary_color" name="primary_color" value="{{ data.get('primary_color', '#2b6cb0') }}" style="height: 40px; padding: 2px;">
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="form-group">
+                                <label for="name">الاسم الكامل:</label>
+                                <input type="text" id="name" name="name" value="{{ data.get('name', '') }}" maxlength="200" required autocomplete="name">
+                            </div>
+                            <div class="form-group">
+                                <label for="job_title">المسمى الوظيفي:</label>
+                                <input type="text" id="job_title" name="job_title" value="{{ data.get('job_title', '') }}" maxlength="200" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="form-group">
+                                <label for="email">البريد الإلكتروني:</label>
+                                <input type="email" id="email" name="email" value="{{ data.get('email', '') }}" maxlength="254" required autocomplete="email">
+                            </div>
+                            <div class="form-group">
+                                <label for="phone">رقم الهاتف:</label>
+                                <input type="text" id="phone" name="phone" value="{{ data.get('phone', '') }}" maxlength="50" required autocomplete="tel">
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <h2>📸 الصورة الشخصية</h2>
+                        <input type="hidden" name="photo" id="photo" value="{{ data.get('photo', '') }}">
+                        <div class="photo-layout">
+                            <div class="photo-preview" id="photoPreview" aria-label="معاينة الصورة">
+                                {% if data.get('photo') %}<img src="{{ data.get('photo') }}" alt="الصورة الشخصية">{% else %}<span>👤</span>{% endif %}
+                            </div>
+                            <div class="photo-controls">
+                                <div class="form-group">
+                                    <label for="photoFile">رفع صورة من الجهاز (يتم قصّها تلقائيًا إلى مربع):</label>
+                                    <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp">
+                                    <p class="hint">يفضّل صورة واضحة للوجه. الحد الأقصى 8 ميجابايت.</p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="photoUrl">أو استخدم رابط صورة:</label>
+                                    <input type="url" id="photoUrl" value="{% if data.get('photo', '').startswith('http') %}{{ data.get('photo') }}{% endif %}" placeholder="https://example.com/photo.jpg" maxlength="1500000">
+                                </div>
+                                <button type="button" class="sub-btn danger-btn" id="removePhoto">إزالة الصورة</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="form-group">
+                            <label for="summary">نبذة عني (الملخص):</label>
+                            <textarea id="summary" name="summary" maxlength="5000" required>{{ data.get('summary', '') }}</textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="skills">المهارات (افصل بينها بفواصل):</label>
+                            <input type="text" id="skills" name="skills" value="{{ data.get('skills', []) | join(', ') }}" maxlength="3000" required>
+                            <p class="hint">مثال: Python, Flask, تحليل البيانات, إدارة المشاريع</p>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>💼 الخبرات العملية</h2>
+                            <button type="button" class="sub-btn" data-add="experience">➕ إضافة خبرة</button>
+                        </div>
+                        <div id="experience-container" class="dynamic-list">
+                            {% for exp in data.get('experience', []) %}
+                            <div class="dynamic-item" draggable="true">
+                                <div class="item-toolbar">
+                                    <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                                    <div class="item-actions">
+                                        <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                                        <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الخبرة">حذف</button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>اسم الشركة</label><input type="text" name="exp_company[]" value="{{ exp.company }}" placeholder="اسم الشركة" aria-label="اسم الشركة" maxlength="500"></div>
+                                    <div class="form-group"><label>المسمى الوظيفي</label><input type="text" name="exp_role[]" value="{{ exp.role }}" placeholder="المسمى الوظيفي" aria-label="المسمى الوظيفي" maxlength="500"></div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>من</label><input type="text" name="exp_start[]" value="{{ exp.start }}" placeholder="2022" aria-label="بداية العمل" maxlength="100"></div>
+                                    <div class="form-group"><label>إلى</label><input type="text" name="exp_end[]" value="{{ exp.end }}" placeholder="2024" aria-label="نهاية العمل" maxlength="100"></div>
+                                    <div class="form-group"><label>الحالة</label>
+                                        <select name="exp_current[]" aria-label="هل ما زلت تعمل هنا؟">
+                                            <option value="">انتهت</option>
+                                            <option value="1" {% if exp.current %}selected{% endif %}>حتى الآن</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group"><label>أو اكتب الفترة يدويًا</label><input type="text" name="exp_years[]" value="{{ exp.years }}" placeholder="2022 - 2024" aria-label="فترة العمل" maxlength="100"></div>
+                                <div class="form-group"><label>وصف المهام والإنجازات</label><textarea name="exp_description[]" placeholder="اذكر المهام والنتائج القابلة للقياس..." aria-label="وصف الخبرة" maxlength="2000">{{ exp.description }}</textarea></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>🛠️ المشاريع البارزة</h2>
+                            <button type="button" class="sub-btn" data-add="project">➕ إضافة مشروع</button>
+                        </div>
+                        <div id="projects-container" class="dynamic-list">
+                            {% for proj in data.get('projects', []) %}
+                            <div class="dynamic-item" draggable="true">
+                                <div class="item-toolbar">
+                                    <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                                    <div class="item-actions">
+                                        <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                                        <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف المشروع">حذف</button>
+                                    </div>
+                                </div>
+                                <div class="form-group"><label>عنوان المشروع</label><input type="text" name="proj_title[]" value="{{ proj.title }}" placeholder="عنوان المشروع" aria-label="عنوان المشروع" maxlength="500"></div>
+                                <div class="form-group"><label>وصف موجز</label><textarea name="proj_desc[]" placeholder="ما الذي بنيته وما النتيجة؟" aria-label="وصف المشروع" maxlength="2000">{{ proj.description }}</textarea></div>
+                                <div class="form-group"><label>رابط المشروع (اختياري)</label><input type="url" name="proj_url[]" value="{{ proj.url }}" placeholder="https://github.com/..." aria-label="رابط المشروع" maxlength="500"></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>🎓 التعليم</h2>
+                            <button type="button" class="sub-btn" data-add="education">➕ إضافة مؤهل</button>
+                        </div>
+                        <div id="education-container" class="dynamic-list">
+                            {% for edu in data.get('education', []) %}
+                            <div class="dynamic-item" draggable="true">
+                                <div class="item-toolbar">
+                                    <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                                    <div class="item-actions">
+                                        <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                                        <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف المؤهل">حذف</button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>الجامعة / المعهد</label><input type="text" name="edu_institution[]" value="{{ edu.institution }}" maxlength="500"></div>
+                                    <div class="form-group"><label>الدرجة العلمية</label><input type="text" name="edu_degree[]" value="{{ edu.degree }}" placeholder="بكالوريوس" maxlength="500"></div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>التخصص</label><input type="text" name="edu_field[]" value="{{ edu.field }}" placeholder="علوم الحاسب" maxlength="500"></div>
+                                    <div class="form-group"><label>الفترة / سنة التخرج</label><input type="text" name="edu_years[]" value="{{ edu.years }}" placeholder="2018 - 2022" maxlength="100"></div>
+                                </div>
+                                <div class="form-group"><label>تفاصيل إضافية (اختياري)</label><textarea name="edu_description[]" maxlength="2000">{{ edu.description }}</textarea></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>📜 الشهادات</h2>
+                            <button type="button" class="sub-btn" data-add="certificate">➕ إضافة شهادة</button>
+                        </div>
+                        <div id="certificates-container" class="dynamic-list">
+                            {% for cert in data.get('certificates', []) %}
+                            <div class="dynamic-item" draggable="true">
+                                <div class="item-toolbar">
+                                    <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                                    <div class="item-actions">
+                                        <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                                        <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الشهادة">حذف</button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>اسم الشهادة</label><input type="text" name="cert_name[]" value="{{ cert.name }}" maxlength="500"></div>
+                                    <div class="form-group"><label>الجهة المانحة</label><input type="text" name="cert_issuer[]" value="{{ cert.issuer }}" maxlength="500"></div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>السنة</label><input type="text" name="cert_year[]" value="{{ cert.year }}" placeholder="2024" maxlength="100"></div>
+                                    <div class="form-group"><label>رابط التحقق (اختياري)</label><input type="url" name="cert_url[]" value="{{ cert.url }}" maxlength="500"></div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>🌐 اللغات</h2>
+                            <button type="button" class="sub-btn" data-add="language">➕ إضافة لغة</button>
+                        </div>
+                        <datalist id="language-levels">
+                            <option value="مبتدئ"></option>
+                            <option value="متوسط"></option>
+                            <option value="متقدم"></option>
+                            <option value="إجادة تامة"></option>
+                            <option value="لغة أم"></option>
+                        </datalist>
+                        <div id="languages-container" class="dynamic-list">
+                            {% for lang in data.get('languages', []) %}
+                            <div class="dynamic-item" draggable="true">
+                                <div class="item-toolbar">
+                                    <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                                    <div class="item-actions">
+                                        <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                                        <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف اللغة">حذف</button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>اللغة</label><input type="text" name="lang_name[]" value="{{ lang.name }}" placeholder="الإنجليزية" maxlength="500"></div>
+                                    <div class="form-group"><label>المستوى</label><input type="text" name="lang_level[]" value="{{ lang.level }}" list="language-levels" maxlength="500"></div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-head">
+                            <h2>🔗 الروابط</h2>
+                            <button type="button" class="sub-btn" data-add="link">➕ إضافة رابط</button>
+                        </div>
+                        <div id="links-container" class="dynamic-list">
+                            {% for link in data.get('links', []) %}
+                            <div class="dynamic-item" draggable="true">
+                                <div class="item-toolbar">
+                                    <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                                    <div class="item-actions">
+                                        <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                                        <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الرابط">حذف</button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group"><label>الوصف</label><input type="text" name="link_label[]" value="{{ link.label }}" placeholder="LinkedIn" maxlength="500"></div>
+                                    <div class="form-group"><label>الرابط</label><input type="url" name="link_url[]" value="{{ link.url }}" placeholder="https://linkedin.com/in/..." maxlength="500"></div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <details class="card details-card">
+                        <summary>🧩 ترتيب الأقسام وإظهارها</summary>
+                        <p class="hint">اسحب أو استخدم الأسهم لتغيير ترتيب الأقسام في السيرة، وأزل علامة أي قسم تريد إخفاءه.</p>
+                        <input type="hidden" name="section_order" id="sectionOrderInput" value="{{ data.get('section_order', []) | join(',') }}">
+                        <div id="sectionOrderList">
+                            {% for key in data.get('section_order', []) %}
+                                {% if key in section_labels %}
+                                <div class="section-order-row" data-section="{{ key }}">
+                                    <label><input type="checkbox" checked> {{ section_labels[key] }}</label>
+                                    <div>
+                                        <button type="button" class="icon-btn" data-section-move="up" aria-label="تحريك القسم لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-section-move="down" aria-label="تحريك القسم لأسفل">↓</button>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                            {% for key, label in section_labels.items() %}
+                                {% if key not in data.get('section_order', []) %}
+                                <div class="section-order-row" data-section="{{ key }}">
+                                    <label><input type="checkbox"> {{ label }}</label>
+                                    <div>
+                                        <button type="button" class="icon-btn" data-section-move="up" aria-label="تحريك القسم لأعلى">↑</button>
+                                        <button type="button" class="icon-btn" data-section-move="down" aria-label="تحريك القسم لأسفل">↓</button>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </details>
+
+                    <details class="card details-card">
+                        <summary>🎯 مطابقة السيرة مع وصف وظيفي</summary>
+                        <p class="hint">الصق الوصف الوظيفي لمعرفة الكلمات المفتاحية المغطاة والناقصة. التحليل يتم محليًا داخل الخادم ولا يُرسل لأي خدمة خارجية.</p>
+                        <div class="form-group">
+                            <label for="jobDescription">الوصف الوظيفي</label>
+                            <textarea id="jobDescription" maxlength="20000" placeholder="الصق الوصف الوظيفي هنا..."></textarea>
+                        </div>
+                        <button type="button" class="sub-btn" id="analyzeJobBtn">تحليل المطابقة</button>
+                        <div id="jobMatchResults" hidden style="margin-top: 14px;">
+                            <div class="job-score"><strong id="jobScore">0%</strong><span class="hint" id="jobScoreText">تغطية الكلمات المفتاحية</span></div>
+                            <div class="progress"><div id="jobProgress"></div></div>
+                            <div><strong>مطابقة:</strong><div class="chips" id="matchedKeywords"></div></div>
+                            <div><strong>ناقصة:</strong><div class="chips" id="missingKeywords"></div></div>
+                        </div>
+                    </details>
+
+                    <button type="submit" class="btn" id="submitBtn">🚀 حفظ وتوليد السيرة الذاتية</button>
+                    <p class="footer-note">يتم حفظ نسخة احتياطية تلقائيًا من آخر بيانات سليمة، ويمكنك تصدير JSON في أي وقت.</p>
+                </form>
+            </main>
+
+            <aside class="preview-panel" id="previewPanel" aria-label="معاينة السيرة">
+                <div class="preview-head">
+                    <strong>👁️ معاينة مباشرة</strong>
+                    <span class="preview-status" id="previewStatus">جارٍ التحديث...</span>
+                    <button type="button" class="sub-btn preview-close" id="closePreview">إغلاق</button>
+                </div>
+                <iframe id="previewFrame" title="معاينة السيرة الذاتية" sandbox=""></iframe>
+            </aside>
         </div>
-        {% endif %}
-
-        <form method="POST" action="{{ url_for('index') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-            <div class="row">
-                <div class="form-group">
-                    <label for="template">اختر القالب:</label>
-                    {% set selected_template = data.get('template', 'modern') %}
-                    <select id="template" name="template">
-                        <option value="modern" {% if selected_template == 'modern' %}selected{% endif %}>عصري (Modern)</option>
-                        <option value="classic" {% if selected_template == 'classic' %}selected{% endif %}>كلاسيكي (Classic)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="primary_color">اللون الرئيسي للقالب:</label>
-                    <input type="color" id="primary_color" name="primary_color" value="{{ data.get('primary_color', '#2b6cb0') }}" style="height: 42px; padding: 2px;">
-                </div>
-            </div>
-
-            <div class="row">
-                <div class="form-group">
-                    <label for="name">الاسم الكامل:</label>
-                    <input type="text" id="name" name="name" value="{{ data.get('name', '') }}" maxlength="200" required autocomplete="name">
-                </div>
-                <div class="form-group">
-                    <label for="job_title">المسمى الوظيفي:</label>
-                    <input type="text" id="job_title" name="job_title" value="{{ data.get('job_title', '') }}" maxlength="200" required>
-                </div>
-            </div>
-
-            <div class="row">
-                <div class="form-group">
-                    <label for="email">البريد الإلكتروني:</label>
-                    <input type="email" id="email" name="email" value="{{ data.get('email', '') }}" maxlength="254" required autocomplete="email">
-                </div>
-                <div class="form-group">
-                    <label for="phone">رقم الهاتف:</label>
-                    <input type="text" id="phone" name="phone" value="{{ data.get('phone', '') }}" maxlength="50" required autocomplete="tel">
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="photo">رابط الصورة الشخصية:</label>
-                <input type="url" id="photo" name="photo" value="{{ data.get('photo', '') }}" placeholder="https://example.com/photo.jpg" maxlength="1500000">
-                <p class="hint">رابط http/https، أو صورة data:image مُضمّنة (png/jpeg/webp/gif).</p>
-            </div>
-
-            <div class="form-group">
-                <label for="summary">نبذة عني (الملخص):</label>
-                <textarea id="summary" name="summary" maxlength="5000" required>{{ data.get('summary', '') }}</textarea>
-            </div>
-
-            <div class="form-group">
-                <label for="skills">المهارات (افصل بينها بفواصل):</label>
-                <input type="text" id="skills" name="skills" value="{{ data.get('skills', []) | join(', ') }}" maxlength="3000" required>
-            </div>
-
-            <div class="form-group">
-                <label>💼 الخبرات العملية:</label>
-                <div id="experience-container">
-                    {% for exp in data.get('experience', []) %}
-                    <div class="dynamic-item">
-                        <input type="text" name="exp_company[]" value="{{ exp.company }}" placeholder="اسم الشركة" aria-label="اسم الشركة" maxlength="500">
-                        <input type="text" name="exp_role[]" value="{{ exp.role }}" placeholder="المسمى الوظيفي" aria-label="المسمى الوظيفي" maxlength="500">
-                        <input type="text" name="exp_years[]" value="{{ exp.years }}" placeholder="فترة العمل (مثال: 2022 - 2024)" aria-label="فترة العمل" maxlength="500">
-                    </div>
-                    {% endfor %}
-                </div>
-                <button type="button" class="sub-btn" onclick="addExperience()">➕ إضافة خبرة أخرى</button>
-            </div>
-
-            <div class="form-group">
-                <label>🛠️ المشاريع البارزة:</label>
-                <div id="projects-container">
-                    {% for proj in data.get('projects', []) %}
-                    <div class="dynamic-item">
-                        <input type="text" name="proj_title[]" value="{{ proj.title }}" placeholder="عنوان المشروع" aria-label="عنوان المشروع" maxlength="500">
-                        <input type="text" name="proj_desc[]" value="{{ proj.description }}" placeholder="وصف موجز للمشروع" aria-label="وصف المشروع" maxlength="2000">
-                    </div>
-                    {% endfor %}
-                </div>
-                <button type="button" class="sub-btn" onclick="addProject()">➕ إضافة مشروع آخر</button>
-            </div>
-
-            <button type="submit" class="btn">🚀 تحديث وتوليد السيرة الذاتية</button>
-        </form>
     </div>
 
+    <button type="button" class="preview-fab" id="previewFab">👁️ معاينة</button>
+
+    <template id="experience-template">
+        <div class="dynamic-item" draggable="true">
+            <div class="item-toolbar">
+                <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                <div class="item-actions">
+                    <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                    <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                    <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الخبرة">حذف</button>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>اسم الشركة</label><input type="text" name="exp_company[]" placeholder="اسم الشركة" maxlength="500"></div>
+                <div class="form-group"><label>المسمى الوظيفي</label><input type="text" name="exp_role[]" placeholder="المسمى الوظيفي" maxlength="500"></div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>من</label><input type="text" name="exp_start[]" placeholder="2022" maxlength="100"></div>
+                <div class="form-group"><label>إلى</label><input type="text" name="exp_end[]" placeholder="2024" maxlength="100"></div>
+                <div class="form-group"><label>الحالة</label><select name="exp_current[]"><option value="">انتهت</option><option value="1">حتى الآن</option></select></div>
+            </div>
+            <div class="form-group"><label>أو اكتب الفترة يدويًا</label><input type="text" name="exp_years[]" placeholder="2022 - 2024" maxlength="100"></div>
+            <div class="form-group"><label>وصف المهام والإنجازات</label><textarea name="exp_description[]" placeholder="اذكر المهام والنتائج القابلة للقياس..." maxlength="2000"></textarea></div>
+        </div>
+    </template>
+
+    <template id="project-template">
+        <div class="dynamic-item" draggable="true">
+            <div class="item-toolbar">
+                <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                <div class="item-actions">
+                    <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                    <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                    <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف المشروع">حذف</button>
+                </div>
+            </div>
+            <div class="form-group"><label>عنوان المشروع</label><input type="text" name="proj_title[]" placeholder="عنوان المشروع" maxlength="500"></div>
+            <div class="form-group"><label>وصف موجز</label><textarea name="proj_desc[]" placeholder="ما الذي بنيته وما النتيجة؟" maxlength="2000"></textarea></div>
+            <div class="form-group"><label>رابط المشروع (اختياري)</label><input type="url" name="proj_url[]" placeholder="https://github.com/..." maxlength="500"></div>
+        </div>
+    </template>
+
+    <template id="education-template">
+        <div class="dynamic-item" draggable="true">
+            <div class="item-toolbar">
+                <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                <div class="item-actions">
+                    <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                    <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                    <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف المؤهل">حذف</button>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>الجامعة / المعهد</label><input type="text" name="edu_institution[]" maxlength="500"></div>
+                <div class="form-group"><label>الدرجة العلمية</label><input type="text" name="edu_degree[]" placeholder="بكالوريوس" maxlength="500"></div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>التخصص</label><input type="text" name="edu_field[]" placeholder="علوم الحاسب" maxlength="500"></div>
+                <div class="form-group"><label>الفترة / سنة التخرج</label><input type="text" name="edu_years[]" placeholder="2018 - 2022" maxlength="100"></div>
+            </div>
+            <div class="form-group"><label>تفاصيل إضافية (اختياري)</label><textarea name="edu_description[]" maxlength="2000"></textarea></div>
+        </div>
+    </template>
+
+    <template id="certificate-template">
+        <div class="dynamic-item" draggable="true">
+            <div class="item-toolbar">
+                <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                <div class="item-actions">
+                    <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                    <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                    <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الشهادة">حذف</button>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>اسم الشهادة</label><input type="text" name="cert_name[]" maxlength="500"></div>
+                <div class="form-group"><label>الجهة المانحة</label><input type="text" name="cert_issuer[]" maxlength="500"></div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>السنة</label><input type="text" name="cert_year[]" placeholder="2024" maxlength="100"></div>
+                <div class="form-group"><label>رابط التحقق (اختياري)</label><input type="url" name="cert_url[]" maxlength="500"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="language-template">
+        <div class="dynamic-item" draggable="true">
+            <div class="item-toolbar">
+                <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                <div class="item-actions">
+                    <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                    <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                    <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف اللغة">حذف</button>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>اللغة</label><input type="text" name="lang_name[]" placeholder="الإنجليزية" maxlength="500"></div>
+                <div class="form-group"><label>المستوى</label><input type="text" name="lang_level[]" list="language-levels" maxlength="500"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="link-template">
+        <div class="dynamic-item" draggable="true">
+            <div class="item-toolbar">
+                <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+                <div class="item-actions">
+                    <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+                    <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+                    <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الرابط">حذف</button>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group"><label>الوصف</label><input type="text" name="link_label[]" placeholder="LinkedIn" maxlength="500"></div>
+                <div class="form-group"><label>الرابط</label><input type="url" name="link_url[]" placeholder="https://linkedin.com/in/..." maxlength="500"></div>
+            </div>
+        </div>
+    </template>
+
     <script>
-        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+        (function () {
+            "use strict";
 
-        function addExperience() {
-            const container = document.getElementById('experience-container');
-            const div = document.createElement('div');
-            div.className = 'dynamic-item';
-            div.innerHTML = `
-                <input type="text" name="exp_company[]" placeholder="اسم الشركة" aria-label="اسم الشركة" maxlength="500">
-                <input type="text" name="exp_role[]" placeholder="المسمى الوظيفي" aria-label="المسمى الوظيفي" maxlength="500">
-                <input type="text" name="exp_years[]" placeholder="فترة العمل (مثال: 2022 - 2024)" aria-label="فترة العمل" maxlength="500">
-            `;
-            container.appendChild(div);
-            div.querySelector('input').focus();
-        }
+            const form = document.getElementById("cv-form");
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+            let photoInput = document.getElementById("photo");
+            let photoPreview = document.getElementById("photoPreview");
+            let photoFile = document.getElementById("photoFile");
+            let photoUrl = document.getElementById("photoUrl");
+            const previewFrame = document.getElementById("previewFrame");
+            const previewStatus = document.getElementById("previewStatus");
+            let autosaveStatus = document.getElementById("autosaveStatus");
+            const draftBanner = document.getElementById("draftBanner");
+            let sectionOrderInput = document.getElementById("sectionOrderInput");
+            const previewPanel = document.getElementById("previewPanel");
+            const previewFab = document.getElementById("previewFab");
+            const closePreview = document.getElementById("closePreview");
+            const DRAFT_KEY = "cv-generator-draft-v2";
+            let pendingPreview = null;
+            let pendingAutosave = null;
+            let dirty = false;
+            let submitting = false;
 
-        function addProject() {
-            const container = document.getElementById('projects-container');
-            const div = document.createElement('div');
-            div.className = 'dynamic-item';
-            div.innerHTML = `
-                <input type="text" name="proj_title[]" placeholder="عنوان المشروع" aria-label="عنوان المشروع" maxlength="500">
-                <input type="text" name="proj_desc[]" placeholder="وصف موجز للمشروع" aria-label="وصف المشروع" maxlength="2000">
-            `;
-            container.appendChild(div);
-            div.querySelector('input').focus();
-        }
-
-        async function uploadJson(input) {
-            if (!input.files || !input.files[0]) return;
-            const file = input.files[0];
-            if (!file.name.toLowerCase().endsWith('.json')) {
-                alert('الرجاء اختيار ملف بصيغة .json');
-                input.value = '';
-                return;
+            function setPreviewImage(value) {
+                photoPreview.replaceChildren();
+                if (value) {
+                    const img = document.createElement("img");
+                    img.src = value;
+                    img.alt = "الصورة الشخصية";
+                    photoPreview.appendChild(img);
+                } else {
+                    const span = document.createElement("span");
+                    span.textContent = "👤";
+                    photoPreview.appendChild(span);
+                }
             }
 
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('csrf_token', csrfToken);
+            function readFileAsDataUrl(file) {
+                return new Promise(function (resolve, reject) {
+                    const reader = new FileReader();
+                    reader.onload = function () { resolve(reader.result); };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            function loadImage(source) {
+                return new Promise(function (resolve, reject) {
+                    const image = new Image();
+                    image.onload = function () { resolve(image); };
+                    image.onerror = reject;
+                    image.src = source;
+                });
+            }
+
+            async function cropToSquare(file) {
+                const dataUrl = await readFileAsDataUrl(file);
+                const image = await loadImage(dataUrl);
+                const side = Math.min(image.width, image.height);
+                const size = Math.min(600, Math.max(200, side));
+                const canvas = document.createElement("canvas");
+                canvas.width = size;
+                canvas.height = size;
+                const context = canvas.getContext("2d");
+                context.drawImage(
+                    image,
+                    (image.width - side) / 2,
+                    (image.height - side) / 2,
+                    side,
+                    side,
+                    0,
+                    0,
+                    size,
+                    size
+                );
+                return canvas.toDataURL("image/jpeg", 0.9);
+            }
+
+            function makeRow(templateId, containerId) {
+                const template = document.getElementById(templateId);
+                const fragment = template.content.cloneNode(true);
+                document.getElementById(containerId).appendChild(fragment);
+                const rows = document.getElementById(containerId).querySelectorAll(".dynamic-item");
+                const row = rows[rows.length - 1];
+                const firstInput = row.querySelector("input, textarea, select");
+                if (firstInput) firstInput.focus();
+                markDirty();
+                return row;
+            }
+
+            const adders = {
+                experience: function () { return makeRow("experience-template", "experience-container"); },
+                project: function () { return makeRow("project-template", "projects-container"); },
+                education: function () { return makeRow("education-template", "education-container"); },
+                certificate: function () { return makeRow("certificate-template", "certificates-container"); },
+                language: function () { return makeRow("language-template", "languages-container"); },
+                link: function () { return makeRow("link-template", "links-container"); }
+            };
+
+            function bindAddButtons() {
+                // يستخدم التفويض حتى يعمل بعد استعادة المسودة (إعادة بناء النموذج).
+                form.addEventListener("click", function (event) {
+                    const button = event.target.closest("[data-add]");
+                    if (!button) return;
+                    const adder = adders[button.dataset.add];
+                    if (adder) adder();
+                    schedulePreview();
+                });
+            }
+
+            function closestItem(target) {
+                return target.closest(".dynamic-item");
+            }
+
+            form.addEventListener("click", function (event) {
+                const removeButton = event.target.closest("[data-remove]");
+                if (removeButton) {
+                    const item = closestItem(removeButton);
+                    if (item) {
+                        item.remove();
+                        markDirty();
+                        schedulePreview();
+                    }
+                    return;
+                }
+
+                const moveButton = event.target.closest("[data-move]");
+                if (moveButton) {
+                    const item = closestItem(moveButton);
+                    if (!item) return;
+                    if (moveButton.dataset.move === "up" && item.previousElementSibling) {
+                        item.parentNode.insertBefore(item, item.previousElementSibling);
+                    } else if (moveButton.dataset.move === "down" && item.nextElementSibling) {
+                        item.parentNode.insertBefore(item.nextElementSibling, item);
+                    }
+                    markDirty();
+                    schedulePreview();
+                }
+            });
+
+            let draggedItem = null;
+            form.addEventListener("dragstart", function (event) {
+                const item = closestItem(event.target);
+                if (!item || !item.parentNode.classList.contains("dynamic-list")) return;
+                draggedItem = item;
+                item.classList.add("dragging");
+                event.dataTransfer.effectAllowed = "move";
+                try { event.dataTransfer.setData("text/plain", "item"); } catch (error) {}
+            });
+
+            form.addEventListener("dragend", function () {
+                if (draggedItem) draggedItem.classList.remove("dragging");
+                document.querySelectorAll(".dynamic-item.drag-over").forEach(function (item) {
+                    item.classList.remove("drag-over");
+                });
+                draggedItem = null;
+            });
+
+            form.addEventListener("dragover", function (event) {
+                if (!draggedItem) return;
+                const target = closestItem(event.target);
+                if (!target || target === draggedItem || target.parentNode !== draggedItem.parentNode) return;
+                event.preventDefault();
+                target.classList.add("drag-over");
+                const box = target.getBoundingClientRect();
+                const after = event.clientY > box.top + box.height / 2;
+                target.parentNode.insertBefore(draggedItem, after ? target.nextSibling : target);
+            });
+
+            form.addEventListener("dragleave", function (event) {
+                const target = closestItem(event.target);
+                if (target) target.classList.remove("drag-over");
+            });
+
+            function syncSectionOrder() {
+                const keys = [];
+                document.querySelectorAll("#sectionOrderList .section-order-row").forEach(function (row) {
+                    const checkbox = row.querySelector('input[type="checkbox"]');
+                    if (checkbox && checkbox.checked) keys.push(row.dataset.section);
+                });
+                sectionOrderInput.value = keys.join(",");
+            }
+
+            function bindSectionOrder() {
+                // تفويض على مستوى النموذج: يبقى صالحًا بعد استعادة المسودة.
+                form.addEventListener("click", function (event) {
+                    const moveButton = event.target.closest("[data-section-move]");
+                    if (!moveButton) return;
+                    const row = moveButton.closest(".section-order-row");
+                    if (!row) return;
+                    if (moveButton.dataset.sectionMove === "up" && row.previousElementSibling) {
+                        row.parentNode.insertBefore(row, row.previousElementSibling);
+                    } else if (moveButton.dataset.sectionMove === "down" && row.nextElementSibling) {
+                        row.parentNode.insertBefore(row.nextElementSibling, row);
+                    }
+                    syncSectionOrder();
+                    markDirty();
+                    schedulePreview();
+                });
+
+                form.addEventListener("change", function (event) {
+                    if (event.target.matches('#sectionOrderList input[type="checkbox"]')) {
+                        syncSectionOrder();
+                        markDirty();
+                        schedulePreview();
+                    }
+                });
+            }
+
+            function collectFormData() {
+                return new FormData(form);
+            }
+
+            function updatePreview() {
+                if (!previewFrame) return;
+                previewStatus.textContent = "جارٍ التحديث...";
+                const controller = new AbortController();
+                const timer = setTimeout(function () { controller.abort(); }, 12000);
+                fetch("{{ url_for('preview') }}", {
+                    method: "POST",
+                    body: collectFormData(),
+                    headers: { "X-CSRF-Token": csrfToken },
+                    signal: controller.signal
+                }).then(function (response) {
+                    if (!response.ok) throw new Error("preview failed");
+                    return response.text();
+                }).then(function (html) {
+                    previewFrame.srcdoc = html;
+                    previewStatus.textContent = "محدّث الآن";
+                }).catch(function () {
+                    previewStatus.textContent = "تعذر تحديث المعاينة";
+                }).finally(function () {
+                    clearTimeout(timer);
+                });
+            }
+
+            function schedulePreview() {
+                clearTimeout(pendingPreview);
+                pendingPreview = setTimeout(updatePreview, 550);
+            }
+
+            function markDirty() {
+                dirty = true;
+                clearTimeout(pendingAutosave);
+                pendingAutosave = setTimeout(saveDraft, 700);
+            }
+
+            function serializeFormHtml() {
+                // innerHTML لا يحفظ القيم الحالية للحقول (value property)،
+                // لذا ننسخ النموذج ونزامن القيم إلى السمات قبل الحفظ.
+                const clone = form.cloneNode(true);
+                const liveFields = form.querySelectorAll("input, textarea, select");
+                const clonedFields = clone.querySelectorAll("input, textarea, select");
+                liveFields.forEach(function (field, index) {
+                    const copy = clonedFields[index];
+                    if (!copy || field.type === "file") return;
+                    if (field.type === "checkbox" || field.type === "radio") {
+                        if (field.checked) copy.setAttribute("checked", "");
+                        else copy.removeAttribute("checked");
+                        return;
+                    }
+                    if (field.tagName === "SELECT") {
+                        Array.prototype.forEach.call(copy.options, function (option, optionIndex) {
+                            if (optionIndex === field.selectedIndex) option.setAttribute("selected", "");
+                            else option.removeAttribute("selected");
+                        });
+                        return;
+                    }
+                    if (field.tagName === "TEXTAREA") {
+                        copy.textContent = field.value;
+                        return;
+                    }
+                    copy.setAttribute("value", field.value);
+                });
+                return clone.innerHTML;
+            }
+
+            function saveDraft() {
+                if (submitting) return;
+                try {
+                    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+                        version: 3,
+                        savedAt: Date.now(),
+                        html: serializeFormHtml()
+                    }));
+                    autosaveStatus.textContent = "مسودة محفوظة محليًا " + new Date().toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" });
+                } catch (error) {
+                    autosaveStatus.textContent = "تعذر حفظ المسودة محليًا";
+                }
+            }
+
+            function restoreDraft() {
+                let draft = null;
+                try {
+                    draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+                } catch (error) {
+                    draft = null;
+                }
+                if (!draft || !draft.html) {
+                    draftBanner.hidden = true;
+                    return;
+                }
+                form.innerHTML = draft.html;
+                form.querySelectorAll('input[name="csrf_token"]').forEach(function (input) {
+                    input.value = csrfToken;
+                });
+                photoInput = document.getElementById("photo");
+                photoPreview = document.getElementById("photoPreview");
+                photoFile = document.getElementById("photoFile");
+                photoUrl = document.getElementById("photoUrl");
+                autosaveStatus = document.getElementById("autosaveStatus");
+                sectionOrderInput = document.getElementById("sectionOrderInput");
+                bindPhotoControls();
+                syncSectionOrder();
+                setPreviewImage(photoInput.value);
+                draftBanner.hidden = true;
+                markDirty();
+                schedulePreview();
+                autosaveStatus.textContent = "تمت استعادة المسودة";
+            }
+
+            function discardDraft() {
+                localStorage.removeItem(DRAFT_KEY);
+                draftBanner.hidden = true;
+                autosaveStatus.textContent = "تم تجاهل المسودة";
+            }
+
+            function bindPhotoControls() {
+                // العناصر أعيد إنشاؤها بعد استعادة المسودة؛ نعيد ربط أحداث الصورة.
+                photoFile.addEventListener("change", handlePhotoFile);
+                photoUrl.addEventListener("input", handlePhotoUrl);
+                document.getElementById("removePhoto").addEventListener("click", handleRemovePhoto);
+            }
+
+            async function handlePhotoFile() {
+                const file = photoFile.files && photoFile.files[0];
+                if (!file) return;
+                if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+                    alert("اختر صورة PNG أو JPEG أو WebP.");
+                    photoFile.value = "";
+                    return;
+                }
+                if (file.size > 8 * 1024 * 1024) {
+                    alert("حجم الصورة أكبر من 8 ميجابايت.");
+                    photoFile.value = "";
+                    return;
+                }
+                try {
+                    const cropped = await cropToSquare(file);
+                    photoInput.value = cropped;
+                    photoUrl.value = "";
+                    setPreviewImage(cropped);
+                    markDirty();
+                    schedulePreview();
+                } catch (error) {
+                    alert("تعذر معالجة الصورة. جرّب صورة أخرى.");
+                }
+            }
+
+            function handlePhotoUrl() {
+                const value = photoUrl.value.trim();
+                photoInput.value = value;
+                setPreviewImage(value);
+                markDirty();
+                schedulePreview();
+            }
+
+            function handleRemovePhoto() {
+                photoInput.value = "";
+                photoUrl.value = "";
+                photoFile.value = "";
+                setPreviewImage("");
+                markDirty();
+                schedulePreview();
+            }
+
+            // ربط أولي بالعناصر الموجودة في الصفحة.
+            bindPhotoControls();
+            bindAddButtons();
+            bindSectionOrder();
+            bindAnalyzeJob();
+
+            form.addEventListener("input", function (event) {
+                if (event.target.matches('input, textarea, select')) {
+                    markDirty();
+                    schedulePreview();
+                }
+            });
+            form.addEventListener("change", function (event) {
+                if (event.target.matches('input, textarea, select')) {
+                    markDirty();
+                    schedulePreview();
+                }
+            });
+
+            function bindAnalyzeJob() {
+                form.addEventListener("click", function (event) {
+                    const button = event.target.closest("#analyzeJobBtn");
+                    if (!button) return;
+                    const description = document.getElementById("jobDescription").value.trim();
+                    if (!description) {
+                        alert("الصق الوصف الوظيفي أولاً.");
+                        return;
+                    }
+                    button.disabled = true;
+                    button.textContent = "جارٍ التحليل...";
+                    const body = collectFormData();
+                    body.append("job_description", description);
+                    fetch("{{ url_for('analyze_job') }}", {
+                        method: "POST",
+                        body: body,
+                        headers: { "X-CSRF-Token": csrfToken }
+                    }).then(function (response) {
+                        return response.json().then(function (payload) {
+                            if (!response.ok) throw new Error(payload.error || "فشل التحليل");
+                            return payload;
+                        });
+                    }).then(function (result) {
+                        document.getElementById("jobMatchResults").hidden = false;
+                        document.getElementById("jobScore").textContent = result.score + "%";
+                        document.getElementById("jobProgress").style.width = result.score + "%";
+                        document.getElementById("jobScoreText").textContent = "تغطية " + result.matched.length + " من " + result.total + " كلمة مفتاحية";
+                        const matched = document.getElementById("matchedKeywords");
+                        const missing = document.getElementById("missingKeywords");
+                        matched.replaceChildren();
+                        missing.replaceChildren();
+                        result.matched.forEach(function (word) {
+                            const chip = document.createElement("span");
+                            chip.className = "chip good";
+                            chip.textContent = word;
+                            matched.appendChild(chip);
+                        });
+                        result.missing.forEach(function (word) {
+                            const chip = document.createElement("span");
+                            chip.className = "chip bad";
+                            chip.textContent = word;
+                            missing.appendChild(chip);
+                        });
+                    }).catch(function (error) {
+                        alert(error.message || "تعذر تحليل الوصف الوظيفي.");
+                    }).finally(function () {
+                        button.disabled = false;
+                        button.textContent = "تحليل المطابقة";
+                    });
+                });
+            }
+
+            document.getElementById("importLink").addEventListener("click", function (event) {
+                event.preventDefault();
+                document.getElementById("importFile").click();
+            });
+
+            document.getElementById("importFile").addEventListener("change", async function () {
+                const input = this;
+                if (!input.files || !input.files[0]) return;
+                const file = input.files[0];
+                if (!file.name.toLowerCase().endsWith(".json")) {
+                    alert("الرجاء اختيار ملف بصيغة .json");
+                    input.value = "";
+                    return;
+                }
+                const formData = new FormData();
+                formData.append("file", file);
+                formData.append("csrf_token", csrfToken);
+                try {
+                    const response = await fetch("{{ url_for('import_json') }}", {
+                        method: "POST",
+                        headers: { "X-CSRF-Token": csrfToken },
+                        body: formData
+                    });
+                    let result = {};
+                    try { result = await response.json(); } catch (error) {}
+                    if (response.ok && result.success) {
+                        localStorage.removeItem(DRAFT_KEY);
+                        alert(result.warning ? "تم استيراد البيانات، لكن: " + result.warning : "تم استيراد البيانات بنجاح!");
+                        location.reload();
+                    } else {
+                        alert(result.error || "حدث خطأ أثناء الاستيراد.");
+                        input.value = "";
+                    }
+                } catch (error) {
+                    alert("تعذر الاتصال بالخادم أثناء الاستيراد.");
+                    input.value = "";
+                }
+            });
+
+            document.getElementById("restoreDraft").addEventListener("click", restoreDraft);
+            document.getElementById("discardDraft").addEventListener("click", discardDraft);
+
+            form.addEventListener("submit", function () {
+                submitting = true;
+                localStorage.removeItem(DRAFT_KEY);
+            });
+
+            window.addEventListener("beforeunload", function (event) {
+                if (dirty && !submitting) {
+                    event.preventDefault();
+                    event.returnValue = "";
+                }
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+                    event.preventDefault();
+                    form.requestSubmit();
+                }
+            });
+
+            function openPreview() {
+                previewPanel.classList.add("open");
+                schedulePreview();
+            }
+            function closePreviewPanel() {
+                previewPanel.classList.remove("open");
+            }
+            previewFab.addEventListener("click", openPreview);
+            closePreview.addEventListener("click", closePreviewPanel);
 
             try {
-                const response = await fetch('{{ url_for("import_json") }}', {
-                    method: 'POST',
-                    headers: { 'X-CSRF-Token': csrfToken },
-                    body: formData
-                });
-                let result = {};
-                try { result = await response.json(); } catch (e) { /* رد غير JSON */ }
+                const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+                if (draft && draft.html) draftBanner.hidden = false;
+            } catch (error) {}
 
-                if (response.ok && result.success) {
-                    alert(result.warning ? 'تم استيراد البيانات، لكن: ' + result.warning : 'تم استيراد البيانات بنجاح!');
-                    location.reload();
-                } else {
-                    alert(result.error || 'حدث خطأ أثناء الاستيراد.');
-                    input.value = '';
-                }
-            } catch (error) {
-                alert('تعذر الاتصال بالخادم أثناء الاستيراد.');
-                input.value = '';
-            }
-        }
+            setPreviewImage(photoInput.value);
+            syncSectionOrder();
+            updatePreview();
+        })();
     </script>
 </body>
 </html>

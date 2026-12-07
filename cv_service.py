@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -35,9 +36,31 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 FALLBACK_TEMPLATE = BASE_DIR / "cv_template.html"
 
-ALLOWED_TEMPLATES = ("classic", "modern")
+ALLOWED_TEMPLATES = ("classic", "modern", "ats")
 DEFAULT_TEMPLATE = "modern"
 DEFAULT_COLOR = "#2b6cb0"
+
+DEFAULT_SECTION_ORDER = (
+    "summary",
+    "skills",
+    "experience",
+    "projects",
+    "education",
+    "certificates",
+    "languages",
+    "links",
+)
+
+SECTION_LABELS = {
+    "summary": "الملخص المهني",
+    "skills": "المهارات",
+    "experience": "الخبرات العملية",
+    "projects": "المشاريع",
+    "education": "التعليم",
+    "certificates": "الشهادات",
+    "languages": "اللغات",
+    "links": "الروابط",
+}
 
 MAX_NAME = 200
 MAX_JOB_TITLE = 200
@@ -48,8 +71,13 @@ MAX_SKILL = 100
 MAX_SKILLS = 60
 MAX_EXPERIENCE = 40
 MAX_PROJECTS = 40
+MAX_EDUCATION = 20
+MAX_CERTIFICATES = 30
+MAX_LANGUAGES = 20
+MAX_LINKS = 20
 MAX_ITEM_TEXT = 500
 MAX_DESCRIPTION = 2_000
+MAX_PERIOD = 100
 MAX_PHOTO_URL = 1_500_000
 MAX_IMPORT_BYTES = 2_000_000
 
@@ -92,6 +120,11 @@ def default_data() -> dict:
         "skills": [],
         "experience": [],
         "projects": [],
+        "education": [],
+        "certificates": [],
+        "languages": [],
+        "links": [],
+        "section_order": list(DEFAULT_SECTION_ORDER),
     }
 
 
@@ -105,6 +138,60 @@ def is_safe_photo_url(value: str) -> bool:
         return bool(_DATA_IMAGE_RE.match(value))
     parsed = urlparse(value)
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def is_safe_link_url(value: str) -> bool:
+    """روابط قابلة للنقر: http/https أو mailto فقط."""
+    if not value:
+        return False
+    if len(value) > MAX_ITEM_TEXT:
+        return False
+    parsed = urlparse(value)
+    if parsed.scheme in {"http", "https"}:
+        return bool(parsed.netloc)
+    if parsed.scheme == "mailto":
+        return bool(parsed.path and "@" in parsed.path)
+    return False
+
+
+def is_safe_web_url(value: str) -> bool:
+    """روابط ويب فقط (للصور والمشاريع والشهادات)."""
+    if not value or len(value) > MAX_ITEM_TEXT:
+        return False
+    parsed = urlparse(value)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def format_period(start: str, end: str, current: bool) -> str:
+    """يبني نص الفترة الزمنية من البداية والنهاية."""
+    start = (start or "").strip()
+    end = (end or "").strip()
+    if current:
+        return f"{start} - حتى الآن" if start else "حتى الآن"
+    if start and end:
+        return f"{start} - {end}"
+    return start or end
+
+
+def _as_bool(value, *, strict: bool, field: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().lower() in {
+            "1",
+            "true",
+            "on",
+            "yes",
+            "نعم",
+            "حتى الآن",
+        }
+    if value in (None, ""):
+        return False
+    if strict:
+        raise ValidationError(f"الحقل «{field}» يجب أن يكون قيمة منطقية.")
+    return False
 
 
 def _clean_text(value, field: str, max_length: int, *, strict: bool) -> str:
@@ -171,9 +258,27 @@ def _normalize_experience(raw, *, strict: bool) -> list[dict]:
             continue
         company = _clean_text(item.get("company"), "company", MAX_ITEM_TEXT, strict=strict)
         role = _clean_text(item.get("role"), "role", MAX_ITEM_TEXT, strict=strict)
-        years = _clean_text(item.get("years"), "years", MAX_ITEM_TEXT, strict=strict)
-        if company or role or years:
-            items.append({"company": company, "role": role, "years": years})
+        start = _clean_text(item.get("start"), "start", MAX_PERIOD, strict=strict)
+        end = _clean_text(item.get("end"), "end", MAX_PERIOD, strict=strict)
+        current = _as_bool(item.get("current"), strict=strict, field="current")
+        years = _clean_text(item.get("years"), "years", MAX_PERIOD, strict=strict)
+        description = _clean_text(
+            item.get("description"), "description", MAX_DESCRIPTION, strict=strict
+        )
+        period = format_period(start, end, current) or years
+        if company or role or period or description:
+            items.append(
+                {
+                    "company": company,
+                    "role": role,
+                    "start": start,
+                    "end": end,
+                    "current": current,
+                    "years": period,
+                    "period": period,
+                    "description": description,
+                }
+            )
     return items
 
 
@@ -201,9 +306,174 @@ def _normalize_projects(raw, *, strict: bool) -> list[dict]:
         description = _clean_text(
             item.get("description"), "description", MAX_DESCRIPTION, strict=strict
         )
+        url = _clean_text(item.get("url"), "url", MAX_ITEM_TEXT, strict=strict)
+        if url and not is_safe_web_url(url):
+            if strict:
+                raise ValidationError("رابط المشروع يجب أن يبدأ بـ http أو https.")
+            url = ""
         if title or description:
-            items.append({"title": title, "description": description})
+            items.append({"title": title, "description": description, "url": url})
     return items
+
+
+def _normalize_education(raw, *, strict: bool) -> list[dict]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        if strict:
+            raise ValidationError("قسم التعليم يجب أن يكون قائمة.")
+        return []
+    if len(raw) > MAX_EDUCATION:
+        if strict:
+            raise ValidationError(
+                f"عدد المؤهلات أكبر من الحد المسموح ({MAX_EDUCATION})."
+            )
+        raw = raw[:MAX_EDUCATION]
+
+    items: list[dict] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            if strict:
+                raise ValidationError(f"المؤهل رقم {index + 1} يجب أن يكون كائناً.")
+            continue
+        institution = _clean_text(
+            item.get("institution"), "institution", MAX_ITEM_TEXT, strict=strict
+        )
+        degree = _clean_text(item.get("degree"), "degree", MAX_ITEM_TEXT, strict=strict)
+        field = _clean_text(item.get("field"), "field", MAX_ITEM_TEXT, strict=strict)
+        years = _clean_text(item.get("years"), "years", MAX_PERIOD, strict=strict)
+        description = _clean_text(
+            item.get("description"), "description", MAX_DESCRIPTION, strict=strict
+        )
+        if institution or degree or field or years or description:
+            items.append(
+                {
+                    "institution": institution,
+                    "degree": degree,
+                    "field": field,
+                    "years": years,
+                    "description": description,
+                }
+            )
+    return items
+
+
+def _normalize_certificates(raw, *, strict: bool) -> list[dict]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        if strict:
+            raise ValidationError("قسم الشهادات يجب أن يكون قائمة.")
+        return []
+    if len(raw) > MAX_CERTIFICATES:
+        if strict:
+            raise ValidationError(
+                f"عدد الشهادات أكبر من الحد المسموح ({MAX_CERTIFICATES})."
+            )
+        raw = raw[:MAX_CERTIFICATES]
+
+    items: list[dict] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            if strict:
+                raise ValidationError(f"الشهادة رقم {index + 1} يجب أن تكون كائناً.")
+            continue
+        name = _clean_text(item.get("name"), "name", MAX_ITEM_TEXT, strict=strict)
+        issuer = _clean_text(item.get("issuer"), "issuer", MAX_ITEM_TEXT, strict=strict)
+        year = _clean_text(item.get("year"), "year", MAX_PERIOD, strict=strict)
+        url = _clean_text(item.get("url"), "url", MAX_ITEM_TEXT, strict=strict)
+        if url and not is_safe_web_url(url):
+            if strict:
+                raise ValidationError("رابط الشهادة يجب أن يبدأ بـ http أو https.")
+            url = ""
+        if name or issuer or year:
+            items.append(
+                {"name": name, "issuer": issuer, "year": year, "url": url}
+            )
+    return items
+
+
+def _normalize_languages(raw, *, strict: bool) -> list[dict]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        if strict:
+            raise ValidationError("قسم اللغات يجب أن يكون قائمة.")
+        return []
+    if len(raw) > MAX_LANGUAGES:
+        if strict:
+            raise ValidationError(
+                f"عدد اللغات أكبر من الحد المسموح ({MAX_LANGUAGES})."
+            )
+        raw = raw[:MAX_LANGUAGES]
+
+    items: list[dict] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            if strict:
+                raise ValidationError(f"اللغة رقم {index + 1} يجب أن تكون كائناً.")
+            continue
+        name = _clean_text(item.get("name"), "name", MAX_ITEM_TEXT, strict=strict)
+        level = _clean_text(item.get("level"), "level", MAX_ITEM_TEXT, strict=strict)
+        if name:
+            items.append({"name": name, "level": level})
+    return items
+
+
+def _normalize_links(raw, *, strict: bool) -> list[dict]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        if strict:
+            raise ValidationError("قسم الروابط يجب أن يكون قائمة.")
+        return []
+    if len(raw) > MAX_LINKS:
+        if strict:
+            raise ValidationError(f"عدد الروابط أكبر من الحد المسموح ({MAX_LINKS}).")
+        raw = raw[:MAX_LINKS]
+
+    items: list[dict] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            if strict:
+                raise ValidationError(f"الرابط رقم {index + 1} يجب أن يكون كائناً.")
+            continue
+        label = _clean_text(item.get("label"), "label", MAX_ITEM_TEXT, strict=strict)
+        url = _clean_text(item.get("url"), "url", MAX_ITEM_TEXT, strict=strict)
+        if not url:
+            continue
+        if not is_safe_link_url(url):
+            if strict:
+                raise ValidationError(
+                    "رابط التواصل يجب أن يبدأ بـ http، https، أو mailto."
+                )
+            continue
+        items.append({"label": label or url, "url": url})
+    return items
+
+
+def _normalize_section_order(raw, *, strict: bool) -> list[str]:
+    if raw is None:
+        return list(DEFAULT_SECTION_ORDER)
+    if isinstance(raw, str):
+        raw = [part.strip() for part in raw.split(",") if part.strip()]
+    if not isinstance(raw, list):
+        if strict:
+            raise ValidationError("ترتيب الأقسام يجب أن يكون قائمة.")
+        return list(DEFAULT_SECTION_ORDER)
+
+    order: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, str):
+            if strict:
+                raise ValidationError("عناصر ترتيب الأقسام يجب أن تكون نصوصاً.")
+            continue
+        key = item.strip()
+        if key in SECTION_LABELS and key not in seen:
+            seen.add(key)
+            order.append(key)
+    return order
 
 
 def normalize_cv_data(raw, *, strict: bool = True) -> dict:
@@ -262,6 +532,15 @@ def normalize_cv_data(raw, *, strict: bool = True) -> dict:
         "skills": _normalize_skills(raw.get("skills"), strict=strict),
         "experience": _normalize_experience(raw.get("experience"), strict=strict),
         "projects": _normalize_projects(raw.get("projects"), strict=strict),
+        "education": _normalize_education(raw.get("education"), strict=strict),
+        "certificates": _normalize_certificates(
+            raw.get("certificates"), strict=strict
+        ),
+        "languages": _normalize_languages(raw.get("languages"), strict=strict),
+        "links": _normalize_links(raw.get("links"), strict=strict),
+        "section_order": _normalize_section_order(
+            raw.get("section_order"), strict=strict
+        ),
     }
 
 
@@ -633,16 +912,32 @@ def generate_cv_files(
                 message="تعذر إنشاء ملف HTML. راجع سجل الخادم.",
             )
 
+        digest_path = pdf_path.with_name(pdf_path.name + ".sha256")
         if not pdf_enabled:
             # لا نترك PDF قديماً يُقدَّم كأنه يطابق البيانات الجديدة.
             _safe_unlink(pdf_path)
+            _safe_unlink(digest_path)
             return GenerationResult(
                 html_ok=True, pdf_ok=False, message="توليد PDF معطّل."
             )
 
+        digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
+        try:
+            cached_digest = digest_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            cached_digest = ""
+        if cached_digest == digest and _pdf_ready(pdf_path):
+            return GenerationResult(html_ok=True, pdf_ok=True)
+
         # لا نترك ملف PDF قديماً يُقدَّم للمستخدم إذا فشل التوليد الجديد.
         _safe_unlink(pdf_path)
+        _safe_unlink(digest_path)
         pdf_ok, message = generate_pdf(html_path, pdf_path, timeout=timeout)
+        if pdf_ok:
+            try:
+                _atomic_write_text(digest_path, digest + "\n")
+            except OSError as exc:
+                logger.warning("تعذر حفظ بصمة PDF المؤقتة: %s", exc)
         return GenerationResult(html_ok=True, pdf_ok=pdf_ok, message=message)
 
 
@@ -652,3 +947,127 @@ def cv_download_name(data: dict, extension: str) -> str:
     name = re.sub(r"[^\w\-. ]+", "", name, flags=re.UNICODE)
     name = re.sub(r"\s+", "-", name).strip("-.")
     return f"{name or 'cv'}.{extension.lstrip('.')}"
+
+
+# --------------------------------------------------------------------- تحليل
+# مطابقة محلية بسيطة بين السيرة والوصف الوظيفي، دون إرسال البيانات لأي خدمة.
+_TOKEN_RE = re.compile(
+    r"[A-Za-z][A-Za-z0-9+#.\-]{1,}|[\u0600-\u06FF][\u0600-\u06FF\u0640]{1,}"
+)
+_ARABIC_DIACRITICS_RE = re.compile(
+    r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]"
+)
+_STOPWORDS = frozenset(
+    """
+    في من على إلى عن مع هذا هذه ذلك تلك التي الذي أن إن كان كانت يكون تكون هل ما
+    لا لم لن قد كل أو و ثم بعد قبل بين خلال حيث كما لدى عند حتى إذا أي أيضا
+    أيضاً تم يتم يمكن يجب ذات ذو ضمن نحن أنت أنا هو هي هم كنت لكن غير جميع بعض
+    أكثر اقل أقل جدا جدًا على الى ان ال التي والى وفي ومن وعلى وهو وهي
+    the and for with you your yours are was were will would can could should
+    have has had from that this these those with without into over under about
+    not but or as at by to of in on for a an is it its be been being we they
+    """.split()
+)
+
+_LEVEL_LABELS = {
+    "beginner": "مبتدئ",
+    "intermediate": "متوسط",
+    "advanced": "متقدم",
+    "fluent": "إجادة تامة",
+    "native": "لغة أم",
+}
+
+
+def _normalize_keyword(value: str) -> str:
+    value = (value or "").casefold()
+    value = _ARABIC_DIACRITICS_RE.sub("", value)
+    value = (
+        value.replace("أ", "ا")
+        .replace("إ", "ا")
+        .replace("آ", "ا")
+        .replace("ى", "ي")
+        .replace("ة", "ه")
+    )
+    value = value.strip(".-_/")
+    if len(value) > 4 and value.startswith("ال"):
+        value = value[2:]
+    return value
+
+
+def extract_keywords(text: str, *, limit: int = 40) -> list[str]:
+    """يستخرج كلمات مفتاحية عربية/إنجليزية من نص، مع تجاهل كلمات التوقف."""
+    counts: dict[str, int] = {}
+    originals: dict[str, str] = {}
+    for match in _TOKEN_RE.finditer(text or ""):
+        original = match.group(0).strip(".-_/")
+        key = _normalize_keyword(original)
+        if len(key) < 3 or key in _STOPWORDS or key.isdigit():
+            continue
+        counts[key] = counts.get(key, 0) + 1
+        originals.setdefault(key, original)
+
+    ranked = sorted(counts, key=lambda key: (-counts[key], key))
+    return [originals[key] for key in ranked[: max(1, int(limit))]]
+
+
+def cv_plain_text(data: dict) -> str:
+    """نص السيرة كاملًا لأغراض التحليل والتصدير."""
+    parts: list[str] = [
+        str(data.get("name") or ""),
+        str(data.get("job_title") or ""),
+        str(data.get("summary") or ""),
+        *[str(item) for item in data.get("skills") or []],
+    ]
+    for exp in data.get("experience") or []:
+        parts.extend(
+            str(exp.get(key) or "")
+            for key in ("company", "role", "description", "period", "years")
+        )
+    for project in data.get("projects") or []:
+        parts.extend(
+            str(project.get(key) or "") for key in ("title", "description")
+        )
+    for education in data.get("education") or []:
+        parts.extend(
+            str(education.get(key) or "")
+            for key in ("institution", "degree", "field", "description", "years")
+        )
+    for certificate in data.get("certificates") or []:
+        parts.extend(
+            str(certificate.get(key) or "")
+            for key in ("name", "issuer", "year")
+        )
+    for language in data.get("languages") or []:
+        parts.extend(
+            str(language.get(key) or "") for key in ("name", "level")
+        )
+    for link in data.get("links") or []:
+        parts.append(str(link.get("label") or ""))
+    return "\n".join(part for part in parts if part)
+
+
+def analyze_job_match(
+    data: dict, job_description: str, *, limit: int = 30
+) -> dict:
+    """يقارن كلمات الوصف الوظيفي بكلمات السيرة ويعيد نسبة تغطية."""
+    keywords = extract_keywords(job_description, limit=limit)
+    cv_keywords = {
+        _normalize_keyword(item)
+        for item in extract_keywords(cv_plain_text(data), limit=500)
+    }
+    matched: list[str] = []
+    missing: list[str] = []
+    for keyword in keywords:
+        if _normalize_keyword(keyword) in cv_keywords:
+            matched.append(keyword)
+        else:
+            missing.append(keyword)
+
+    total = len(keywords)
+    score = round(100 * len(matched) / total) if total else 0
+    return {
+        "score": score,
+        "matched": matched,
+        "missing": missing,
+        "total": total,
+    }
