@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>تسجيل الدخول - مولّد السيرة الذاتية</title>
+    <style>
+        :root { --primary: #2b6cb0; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f7fafc; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; color: #2d3748; }
+        .card { width: 100%; max-width: 420px; background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: var(--primary); font-size: 22px; margin: 0 0 8px; }
+        p.subtitle { text-align: center; color: #718096; font-size: 14px; margin: 0 0 24px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #4a5568; }
+        input[type="password"] { width: 100%; padding: 11px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 15px; font-family: inherit; }
+        input:focus-visible, button:focus-visible { outline: 3px solid #90cdf4; outline-offset: 2px; }
+        button { width: 100%; margin-top: 18px; background: var(--primary); color: #fff; border: none; padding: 12px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; }
+        button:hover { background: #2c5282; }
+        .error-box { background: #fed7d7; color: #822727; border: 1px solid #feb2b2; padding: 12px 14px; border-radius: 6px; margin-bottom: 16px; font-weight: bold; }
+        .hint { font-size: 12px; color: #718096; margin-top: 14px; text-align: center; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <h1>🔒 تسجيل الدخول</h1>
+        <p class="subtitle">هذا التطبيق محمي بكلمة مرور.</p>
+
+        <div aria-live="polite">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                <div class="error-box" role="status">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+        </div>
+
+        <form method="POST" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="password">كلمة المرور:</label>
+            <input type="password" id="password" name="password" required autofocus autocomplete="current-password">
+            <button type="submit">دخول</button>
+        </form>
+        <p class="hint">تُضبط كلمة المرور عبر المتغير <code>APP_PASSWORD</code>.</p>
+    </main>
+</body>
+</html>

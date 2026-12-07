@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>خطأ {{ code }}</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f7fafc; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; color: #2d3748; }
+        .card { max-width: 520px; width: 100%; background: #fff; padding: 35px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; }
+        .code { font-size: 54px; font-weight: bold; color: #e53e3e; margin: 0; }
+        h1 { font-size: 21px; margin: 10px 0; }
+        p { color: #4a5568; line-height: 1.7; }
+        a { display: inline-block; margin-top: 12px; background: #2b6cb0; color: #fff; text-decoration: none; padding: 11px 20px; border-radius: 6px; font-weight: bold; }
+        a:hover { background: #2c5282; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <p class="code">{{ code }}</p>
+        <h1>تعذر إتمام الطلب</h1>
+        <p>{{ message }}</p>
+        <a href="{{ url_for('index') }}">العودة إلى الصفحة الرئيسية</a>
+    </main>
+</body>
+</html>

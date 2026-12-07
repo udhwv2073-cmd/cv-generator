@@ -1,13 +1,22 @@
 # Environment
 .env
 venv/
+.venv/
 __pycache__/
 *.pyc
+.secret_key
 
 # Data & Output
 my_cv.html
 my_cv.pdf
 cv_data.json
+build/
+*.bak
+cv_data.corrupt-*.json
+
+# Tests & tooling
+.pytest_cache/
+.ruff_cache/
 
 # IDE
 .vscode/

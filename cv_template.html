@@ -2,28 +2,39 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>السيرة الذاتية - {{name}}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>السيرة الذاتية - {{ name }}</title>
     <style>
-        body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.6; }
-        h1 { color: #2c3e50; }
+        :root { --primary-color: {{ primary_color | default('#2b6cb0') }}; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', Arial, sans-serif; margin: 40px; line-height: 1.6; color: #333; }
+        h1 { color: var(--primary-color); margin: 0 0 5px; }
+        h2 { color: var(--primary-color); font-size: 19px; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
         .section { margin-bottom: 20px; }
+        .contact { color: #555; font-size: 14px; overflow-wrap: anywhere; }
+        p { overflow-wrap: anywhere; }
+        @page { size: A4; margin: 0; }
+        @media print {
+            body { margin: 0; padding: 16mm; background: #fff; }
+            .section { break-inside: avoid; }
+        }
     </style>
 </head>
 <body>
-    <h1>{{name}}</h1>
-    <p><strong>المسمى الوظيفي:</strong> {{job_title}}</p>
-    <p>البريد: {{email}} | الهاتف: {{phone}}</p>
-    
+    <h1>{{ name }}</h1>
+    <p><strong>المسمى الوظيفي:</strong> {{ job_title }}</p>
+    <p class="contact">البريد: {{ email }} | الهاتف: {{ phone }}</p>
+
     <div class="section">
         <h2>الملخص</h2>
-        <p>{{summary}}</p>
+        <p>{{ summary }}</p>
     </div>
 
     <div class="section">
         <h2>المهارات</h2>
         <ul>
             {% for skill in skills %}
-            <li>{{skill}}</li>
+            <li>{{ skill }}</li>
             {% endfor %}
         </ul>
     </div>
@@ -31,8 +42,17 @@
     <div class="section">
         <h2>الخبرة العملية</h2>
         {% for exp in experience %}
-        <p><strong>{{exp.company}}</strong> - {{exp.role}} ({{exp.years}})</p>
+        <p><strong>{{ exp.company }}</strong>{% if exp.role %} - {{ exp.role }}{% endif %}{% if exp.years %} ({{ exp.years }}){% endif %}</p>
         {% endfor %}
     </div>
+
+    {% if projects and projects | length > 0 %}
+    <div class="section">
+        <h2>المشاريع البارزة</h2>
+        {% for proj in projects %}
+        <p><strong>{{ proj.title }}</strong>{% if proj.description %}: {{ proj.description }}{% endif %}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
 </body>
 </html>

@@ -2,24 +2,48 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>السيرة الذاتية - {{name}}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>السيرة الذاتية - {{ name }}</title>
     <style>
         :root { --primary-color: {{ primary_color | default('#2b6cb0') }}; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: #f4f7f6; color: #2d3748; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Noto Naskh Arabic', Geneva, Verdana, sans-serif; margin: 0; background-color: #f4f7f6; color: #2d3748; line-height: 1.6; }
         .container { max-width: 800px; margin: 30px auto; background: #fff; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow: hidden; }
         .header { background: var(--primary-color); color: white; padding: 30px; display: flex; align-items: center; gap: 25px; }
-        .avatar { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,0.8); }
+        .avatar { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,0.8); flex-shrink: 0; }
         .header h1 { margin: 0; font-size: 32px; }
         .header .job-title { font-size: 18px; opacity: 0.9; margin-top: 5px; }
-        .contact-info { margin-top: 15px; font-size: 14px; opacity: 0.85; }
+        .contact-info { margin-top: 15px; font-size: 14px; opacity: 0.9; overflow-wrap: anywhere; }
         .content { padding: 30px; }
         .section { margin-bottom: 25px; }
         .section-title { font-size: 20px; color: var(--primary-color); border-bottom: 2px solid #ebf8ff; padding-bottom: 8px; margin-bottom: 12px; font-weight: bold; }
-        .skills-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+        .skills-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
         .skill-badge { background: #ebf8ff; color: var(--primary-color); padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 500; }
         .exp-item { margin-bottom: 15px; padding-right: 10px; border-right: 3px solid var(--primary-color); }
         .exp-company { font-weight: bold; font-size: 16px; color: #2d3748; }
-        .exp-meta { font-size: 14px; color: #718096; }
+        .exp-meta { font-size: 14px; color: #4a5568; overflow-wrap: anywhere; }
+        p { overflow-wrap: anywhere; margin-top: 0; }
+
+        @page { size: A4; margin: 0; }
+        @media print {
+            body { background: #fff; }
+            .container {
+                max-width: none;
+                width: 100%;
+                margin: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            .header {
+                padding: 16mm;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                break-inside: avoid;
+            }
+            .content { padding: 12mm 16mm 16mm; }
+            .section, .exp-item { break-inside: avoid; }
+            .section-title { break-after: avoid; }
+        }
     </style>
 </head>
 <body>
@@ -29,23 +53,23 @@
             <img src="{{ photo }}" alt="الصورة الشخصية" class="avatar">
             {% endif %}
             <div>
-                <h1>{{name}}</h1>
-                <div class="job-title">{{job_title}}</div>
-                <div class="contact-info">📧 {{email}} &nbsp;|&nbsp; 📱 {{phone}}</div>
+                <h1>{{ name }}</h1>
+                <div class="job-title">{{ job_title }}</div>
+                <div class="contact-info">📧 {{ email }} &nbsp;|&nbsp; 📱 {{ phone }}</div>
             </div>
         </div>
-        
+
         <div class="content">
             <div class="section">
                 <div class="section-title">💡 نبذة عني</div>
-                <p>{{summary}}</p>
+                <p>{{ summary }}</p>
             </div>
 
             <div class="section">
                 <div class="section-title">🚀 المهارات</div>
                 <ul class="skills-list">
                     {% for skill in skills %}
-                    <li class="skill-badge">{{skill}}</li>
+                    <li class="skill-badge">{{ skill }}</li>
                     {% endfor %}
                 </ul>
             </div>
@@ -54,19 +78,21 @@
                 <div class="section-title">💼 الخبرة العملية</div>
                 {% for exp in experience %}
                 <div class="exp-item">
-                    <div class="exp-company">{{exp.company}}</div>
-                    <div class="exp-meta">{{exp.role}} ({{exp.years}})</div>
+                    <div class="exp-company">{{ exp.company }}</div>
+                    <div class="exp-meta">
+                        {% if exp.role %}{{ exp.role }}{% endif %}{% if exp.years %} ({{ exp.years }}){% endif %}
+                    </div>
                 </div>
                 {% endfor %}
             </div>
 
-            {% if projects and projects|length > 0 %}
+            {% if projects and projects | length > 0 %}
             <div class="section">
                 <div class="section-title">🛠️ المشاريع البارزة</div>
                 {% for proj in projects %}
                 <div class="exp-item">
-                    <div class="exp-company">{{proj.title}}</div>
-                    <div class="exp-meta">{{proj.description}}</div>
+                    <div class="exp-company">{{ proj.title }}</div>
+                    <div class="exp-meta">{{ proj.description }}</div>
                 </div>
                 {% endfor %}
             </div>

@@ -1,65 +1,80 @@
+"""سكربت سطر الأوامر لتوليد السيرة الذاتية بسرعة.
+
+مثال:
+    python generator.py
+    python generator.py --data cv_data.json --html build/cv.html --pdf build/cv.pdf
+"""
+
+from __future__ import annotations
+
+import argparse
 import json
-import os
-import subprocess
-from jinja2 import Template
+import logging
+from pathlib import Path
 
-# 1. قراءة البيانات
-with open('cv_data.json', 'r', encoding='utf-8') as f:
-    data = json.load(f)
+import cv_service
 
-# 2. تحديد وقراءة القالب المطلوب
-template_name = data.get('template', 'classic')
-template_path = os.path.join('templates', f'{template_name}.html')
 
-if not os.path.exists(template_path):
-    print(f"القالب '{template_name}' غير موجود، سيتم استخدام القالب الافتراضي.")
-    template_path = 'cv_template.html'
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="توليد السيرة الذاتية بصيغة HTML و PDF."
+    )
+    parser.add_argument("--data", default="cv_data.json", help="ملف بيانات JSON")
+    parser.add_argument("--html", default="my_cv.html", help="مسار ملف HTML الناتج")
+    parser.add_argument("--pdf", default="my_cv.pdf", help="مسار ملف PDF الناتج")
+    parser.add_argument(
+        "--no-pdf", action="store_true", help="توليد HTML فقط دون PDF"
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=60, help="مهلة توليد PDF بالثواني"
+    )
+    return parser
 
-with open(template_path, 'r', encoding='utf-8') as f:
-    template_content = f.read()
 
-# 3. دمج البيانات بالقالب
-template = Template(template_content)
-rendered_html = template.render(data)
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(levelname)s: %(message)s",
+    )
+    args = build_parser().parse_args(argv)
 
-# 4. حفظ ملف HTML النهائي
-html_filename = 'my_cv.html'
-pdf_filename = 'my_cv.pdf'
+    data_path = Path(args.data)
+    if not data_path.is_file():
+        print(f"خطأ: ملف البيانات غير موجود: {data_path}")
+        return 1
 
-with open(html_filename, 'w', encoding='utf-8') as f:
-    f.write(rendered_html)
+    try:
+        raw = json.loads(data_path.read_text(encoding="utf-8-sig"))
+        data = cv_service.normalize_cv_data(raw, strict=True)
+    except (OSError, json.JSONDecodeError, cv_service.ValidationError) as exc:
+        print(f"خطأ في بيانات السيرة: {exc}")
+        return 1
 
-print(f"تم إنشاء ملف my_cv.html بنجاح باستخدام القالب: '{template_name}'!")
+    result = cv_service.generate_cv_files(
+        data,
+        args.html,
+        args.pdf,
+        timeout=args.timeout,
+        pdf_enabled=not args.no_pdf,
+    )
 
-# 5. تحويل HTML إلى PDF باستخدام متصفح Edge
-def generate_pdf():
-    abs_html = os.path.abspath(html_filename)
-    abs_pdf = os.path.abspath(pdf_filename)
-    
-    edge_paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
-    ]
-    
-    edge_bin = None
-    for path in edge_paths:
-        if os.path.exists(path):
-            edge_bin = path
-            break
-            
-    if edge_bin:
-        cmd = [
-            edge_bin,
-            "--headless",
-            "--no-sandbox",
-            f"--print-to-pdf={abs_pdf}",
-            abs_html
-        ]
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if os.path.exists(abs_pdf):
-            print("تم إنشاء ملف my_cv.pdf بنجاح وبشكل احترافي!")
-            return True
-    print("تعذر العثور على متصفح Edge لتوليد PDF تلقائياً.")
-    return False
+    if result.html_ok:
+        print(f"تم إنشاء ملف HTML: {args.html}")
+    else:
+        print(f"تعذر إنشاء HTML: {result.message}")
+        return 1
 
-generate_pdf()
+    if args.no_pdf:
+        print("تم تخطي PDF بناءً على الخيار --no-pdf.")
+        return 0
+
+    if result.pdf_ok:
+        print(f"تم إنشاء ملف PDF: {args.pdf}")
+        return 0
+
+    print(f"تعذر إنشاء PDF: {result.message}")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

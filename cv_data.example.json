@@ -1,0 +1,40 @@
+{
+  "template": "modern",
+  "primary_color": "#2b6cb0",
+  "name": "أحمد محمد",
+  "job_title": "مطور برمجيات",
+  "email": "ahmed@example.com",
+  "phone": "0501234567",
+  "photo": "",
+  "summary": "مطور ويب مهتم ببناء تطبيقات عربية سريعة وسهلة الاستخدام، بخبرة في Python وFlask وتصميم واجهات RTL.",
+  "skills": [
+    "Python",
+    "Flask",
+    "HTML/CSS",
+    "JavaScript",
+    "SQL",
+    "Git"
+  ],
+  "experience": [
+    {
+      "company": "شركة التقنية العربية",
+      "role": "مطور برمجيات",
+      "years": "2022 - حتى الآن"
+    },
+    {
+      "company": "مؤسسة النمو الرقمي",
+      "role": "مطور ويب",
+      "years": "2020 - 2022"
+    }
+  ],
+  "projects": [
+    {
+      "title": "منصة السيرة الذاتية",
+      "description": "تطبيق Flask لتوليد سيرة ذاتية عربية وتصديرها إلى HTML وPDF."
+    },
+    {
+      "title": "لوحة تحليلات",
+      "description": "لوحة متابعة مؤشرات الأداء مع تقارير قابلة للتصدير."
+    }
+  ]
+}

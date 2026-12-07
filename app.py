@@ -1,145 +1,473 @@
+"""خادم Flask لمولّد السيرة الذاتية."""
+
+from __future__ import annotations
+
+import hmac
+import io
 import json
+import logging
 import os
-import subprocess
-from flask import Flask, render_template, request, send_file, jsonify
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
 
-app = Flask(__name__)
+from flask import (
+    Flask,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+    url_for,
+)
 
-DATA_FILE = 'cv_data.json'
-HTML_OUTPUT = 'my_cv.html'
-PDF_OUTPUT = 'my_cv.pdf'
+import cv_service
+from cv_service import ValidationError
 
-def load_data():
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+BASE_DIR = Path(__file__).resolve().parent
+logger = logging.getLogger(__name__)
 
-def save_data(data):
-    with open(DATA_FILE, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
 
-def generate_cv_files(data):
-    template_name = data.get('template', 'classic')
-    template_path = os.path.join('templates', f'{template_name}.html')
-    
-    if not os.path.exists(template_path):
-        template_path = 'cv_template.html'
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        return default
 
-    with open(template_path, 'r', encoding='utf-8') as f:
-        template_content = f.read()
 
-    from jinja2 import Template
-    template = Template(template_content)
-    rendered_html = template.render(data)
+def _load_secret_key() -> str:
+    """مفتاح جلسات ثابت: من البيئة أو من ملف محلي غير متعقَّب."""
+    env_key = os.environ.get("SECRET_KEY", "").strip()
+    if env_key:
+        return env_key
 
-    with open(HTML_OUTPUT, 'w', encoding='utf-8') as f:
-        f.write(rendered_html)
+    key_path = BASE_DIR / ".secret_key"
+    try:
+        if key_path.is_file():
+            value = key_path.read_text(encoding="utf-8").strip()
+            if len(value) >= 32:
+                return value
+        value = secrets.token_hex(32)
+        key_path.write_text(value, encoding="utf-8")
+        try:
+            os.chmod(key_path, 0o600)
+        except OSError:
+            pass
+        return value
+    except OSError as exc:
+        logger.warning("تعذر حفظ مفتاح الجلسات في %s: %s", key_path, exc)
+        return secrets.token_hex(32)
 
-    # توليد PDF باستخدام Edge
-    abs_html = os.path.abspath(HTML_OUTPUT)
-    abs_pdf = os.path.abspath(PDF_OUTPUT)
-    
-    edge_paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
-    ]
-    
-    edge_bin = next((p for p in edge_paths if os.path.exists(p)), None)
-    if edge_bin:
-        cmd = [edge_bin, "--headless", "--no-sandbox", f"--print-to-pdf={abs_pdf}", abs_html]
-        subprocess.run(cmd, capture_output=True, text=True)
 
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    data = load_data()
-    message = None
-    
-    if request.method == 'POST':
-        # استقبال المهارات
-        skills_raw = request.form.get('skills', '')
-        skills_list = [s.strip() for s in skills_raw.split(',') if s.strip()]
-        
-        # استقبال الخبرات الديناميكية
-        companies = request.form.getlist('exp_company[]')
-        roles = request.form.getlist('exp_role[]')
-        years = request.form.getlist('exp_years[]')
-        
-        experience_list = []
-        for i in range(len(companies)):
-            if companies[i].strip():
-                experience_list.append({
-                    "company": companies[i],
-                    "role": roles[i] if i < len(roles) else "",
-                    "years": years[i] if i < len(years) else ""
-                })
+def create_app(test_config: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    app.config.from_mapping(
+        DATA_FILE=os.environ.get("CV_DATA_FILE", str(BASE_DIR / "cv_data.json")),
+        HTML_OUTPUT=os.environ.get("CV_HTML_OUTPUT", str(BASE_DIR / "my_cv.html")),
+        PDF_OUTPUT=os.environ.get("CV_PDF_OUTPUT", str(BASE_DIR / "my_cv.pdf")),
+        APP_PASSWORD=os.environ.get("APP_PASSWORD", ""),
+        MAX_CONTENT_LENGTH=8 * 1024 * 1024,
+        MAX_FORM_MEMORY_SIZE=8 * 1024 * 1024,
+        MAX_IMPORT_BYTES=cv_service.MAX_IMPORT_BYTES,
+        PDF_ENABLED=os.environ.get("CV_PDF_ENABLED", "1") != "0",
+        PDF_TIMEOUT=_env_int("CV_PDF_TIMEOUT", 60),
+        SECRET_KEY=os.environ.get("SECRET_KEY"),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
+        CSRF_ENABLED=True,
+    )
+    if test_config:
+        app.config.update(test_config)
+    if not app.config.get("SECRET_KEY"):
+        app.config["SECRET_KEY"] = _load_secret_key()
 
-        # استقبال المشاريع الديناميكية
-        proj_titles = request.form.getlist('proj_title[]')
-        proj_descs = request.form.getlist('proj_desc[]')
-        
-        projects_list = []
-        for i in range(len(proj_titles)):
-            if proj_titles[i].strip():
-                projects_list.append({
-                    "title": proj_titles[i],
-                    "description": proj_descs[i] if i < len(proj_descs) else ""
-                })
+    if not app.config["APP_PASSWORD"]:
+        logger.warning(
+            "APP_PASSWORD غير مضبوط: التطبيق بلا مصادقة. لا تنشره على الإنترنت "
+            "بدون ضبط كلمة مرور."
+        )
 
-        updated_data = {
-            "template": request.form.get('template'),
-            "primary_color": request.form.get('primary_color', '#2b6cb0'),
-            "name": request.form.get('name'),
-            "job_title": request.form.get('job_title'),
-            "email": request.form.get('email'),
-            "phone": request.form.get('phone'),
-            "photo": request.form.get('photo'),
-            "summary": request.form.get('summary'),
-            "skills": skills_list,
-            "experience": experience_list,
-            "projects": projects_list
+    # يجعل حفظ البيانات وتوليد المخرجات عملية واحدة متسلسلة،
+    # حتى لا تتغلب مخرجات طلب قديم على بيانات طلب أحدث.
+    update_lock = threading.Lock()
+
+    # ------------------------------------------------------------------ CSRF
+    def csrf_token() -> str:
+        token = session.get("_csrf_token")
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session["_csrf_token"] = token
+        return token
+
+    app.jinja_env.globals["csrf_token"] = csrf_token
+
+    @app.before_request
+    def require_auth():
+        password = app.config["APP_PASSWORD"]
+        if not password:
+            return None
+        if request.endpoint in {"login", "healthz", "static"}:
+            return None
+        if session.get("authenticated"):
+            return None
+        if request.path.startswith("/import-json"):
+            return (
+                jsonify(success=False, error="يجب تسجيل الدخول أولاً."),
+                401,
+            )
+        return redirect(url_for("login"))
+
+    @app.before_request
+    def protect_csrf():
+        if not app.config.get("CSRF_ENABLED", True):
+            return None
+        if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        expected = session.get("_csrf_token", "")
+        supplied = request.form.get("csrf_token", "") or request.headers.get(
+            "X-CSRF-Token", ""
+        )
+        if not expected or not supplied or not hmac.compare_digest(
+            str(expected).encode("utf-8"), str(supplied).encode("utf-8")
+        ):
+            message = "رمز الحماية (CSRF) غير صالح أو منتهي. أعد تحميل الصفحة وحاول مجدداً."
+            if request.path.startswith("/import-json"):
+                return jsonify(success=False, error=message), 400
+            abort(400, description=message)
+        return None
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "img-src 'self' data: http: https:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "form-action 'self'; "
+            "base-uri 'none'; "
+            "frame-ancestors 'none'",
+        )
+        return response
+
+    @app.context_processor
+    def inject_layout_flags():
+        return {
+            "auth_enabled": bool(app.config["APP_PASSWORD"]),
+            "authenticated": bool(session.get("authenticated")),
+            "has_html": Path(app.config["HTML_OUTPUT"]).is_file(),
+            "has_pdf": bool(app.config["PDF_ENABLED"])
+            and Path(app.config["PDF_OUTPUT"]).is_file(),
         }
-        
-        save_data(updated_data)
-        generate_cv_files(updated_data)
-        data = updated_data
-        message = "تم تحديث السيرة الذاتية وتوليد ملفات PDF و HTML بنجاح!"
-        
-    return render_template('index.html', data=data, message=message)
 
-@app.route('/preview')
-def preview():
-    if os.path.exists(HTML_OUTPUT):
-        with open(HTML_OUTPUT, 'r', encoding='utf-8') as f:
-            return f.read()
-    return "لا توجد سيرة ذاتية مولدة بعد."
+    # --------------------------------------------------------------- الصفحات
+    @app.route("/", methods=["GET", "POST"])
+    def index():
+        if request.method == "POST":
+            data = _data_from_form(request.form)
+            warnings: list[str] = []
+            if request.form.get("photo", "").strip() and not cv_service.is_safe_photo_url(
+                request.form.get("photo", "").strip()
+            ):
+                warnings.append(
+                    "تم تجاهل رابط الصورة لأنه غير صالح. استخدم رابط http/https "
+                    "أو صورة data:image آمنة."
+                )
 
-@app.route('/download')
-def download():
-    if os.path.exists(PDF_OUTPUT):
-        return send_file(PDF_OUTPUT, as_attachment=True)
-    return "ملف PDF غير موجود."
+            try:
+                with update_lock:
+                    data = cv_service.normalize_cv_data(data, strict=False)
+                    cv_service.save_data(app.config["DATA_FILE"], data)
+                    result = cv_service.generate_cv_files(
+                        data,
+                        app.config["HTML_OUTPUT"],
+                        app.config["PDF_OUTPUT"],
+                        timeout=app.config["PDF_TIMEOUT"],
+                        pdf_enabled=app.config["PDF_ENABLED"],
+                    )
+            except (OSError, ValidationError) as exc:
+                logger.exception("تعذر حفظ بيانات السيرة: %s", exc)
+                flash("تعذر حفظ البيانات. راجع سجل الخادم.", "error")
+                return redirect(url_for("index"))
 
-@app.route('/export-json')
-def export_json():
-    if os.path.exists(DATA_FILE):
-        return send_file(DATA_FILE, as_attachment=True)
-    return "ملف البيانات غير موجود."
+            for warning in warnings:
+                flash(warning, "warning")
 
-@app.route('/import-json', methods=['POST'])
-def import_json():
-    if 'file' in request.files:
-        file = request.files['file']
-        if file.filename.endswith('.json'):
-            file.save(DATA_FILE)
-            data = load_data()
-            generate_cv_files(data)
-            return jsonify({"success": True})
-    return jsonify({"success": False})
+            if not result.html_ok:
+                flash(
+                    "تم حفظ البيانات، لكن تعذر توليد الملفات: "
+                    + (result.message or "سبب غير معروف."),
+                    "error",
+                )
+            elif not app.config["PDF_ENABLED"]:
+                flash(
+                    "تم تحديث السيرة الذاتية وتوليد ملف HTML (توليد PDF معطّل).",
+                    "success",
+                )
+            elif result.pdf_ok:
+                flash("تم تحديث السيرة الذاتية وتوليد ملفي HTML و PDF بنجاح.", "success")
+            else:
+                flash(
+                    "تم حفظ السيرة وتوليد ملف HTML، لكن تعذر إنشاء PDF: "
+                    + (result.message or "سبب غير معروف."),
+                    "warning",
+                )
+            return redirect(url_for("index"))
 
-import os
+        data = cv_service.load_data(app.config["DATA_FILE"])
+        return render_template("index.html", data=data)
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    print(f"Server running at port {port}")
-    app.run(debug=False, host='0.0.0.0', port=port)
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        if not app.config["APP_PASSWORD"]:
+            return redirect(url_for("index"))
+        if session.get("authenticated"):
+            return redirect(url_for("index"))
+
+        if request.method == "POST":
+            supplied = request.form.get("password", "")
+            if hmac.compare_digest(
+                supplied.encode("utf-8"), app.config["APP_PASSWORD"].encode("utf-8")
+            ):
+                session.clear()
+                session["authenticated"] = True
+                session["_csrf_token"] = secrets.token_urlsafe(32)
+                return redirect(url_for("index"))
+            time.sleep(0.3)
+            flash("كلمة المرور غير صحيحة.", "error")
+        return render_template("login.html")
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        flash("تم تسجيل الخروج.", "success")
+        return redirect(url_for("index"))
+
+    @app.get("/preview")
+    def preview():
+        path = Path(app.config["HTML_OUTPUT"])
+        if not path.is_file():
+            abort(404, description="لم يتم توليد السيرة الذاتية بعد.")
+        response = send_file(
+            path,
+            mimetype="text/html",
+            download_name="cv.html",
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/download")
+    def download():
+        if not app.config["PDF_ENABLED"]:
+            abort(404, description="توليد PDF معطّل حالياً.")
+        path = Path(app.config["PDF_OUTPUT"])
+        if not path.is_file():
+            abort(404, description="ملف PDF غير موجود. أعد توليد السيرة أولاً.")
+        data = cv_service.load_data(app.config["DATA_FILE"])
+        response = send_file(
+            path,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=cv_service.cv_download_name(data, "pdf"),
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/export-json")
+    def export_json():
+        path = Path(app.config["DATA_FILE"])
+        if not path.is_file():
+            abort(404, description="ملف البيانات غير موجود بعد.")
+        # نصدّر نسخة منظفة من البيانات بدل الملف الخام، حتى لو كان تالفاً
+        # (load_data ينقل الملف التالف جانباً، فلا يصح تمرير مساره إلى send_file).
+        data = cv_service.load_data(app.config["DATA_FILE"])
+        payload = (
+            json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        ).encode("utf-8")
+        response = send_file(
+            io.BytesIO(payload),
+            mimetype="application/json",
+            as_attachment=True,
+            download_name=cv_service.cv_download_name(data, "json"),
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.post("/import-json")
+    def import_json():
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return jsonify(success=False, error="لم يتم اختيار ملف JSON."), 400
+        if not upload.filename.lower().endswith(".json"):
+            return jsonify(success=False, error="الملف يجب أن يكون بصيغة .json."), 400
+
+        limit = min(
+            int(app.config.get("MAX_IMPORT_BYTES", cv_service.MAX_IMPORT_BYTES)),
+            int(app.config["MAX_CONTENT_LENGTH"]),
+        )
+        raw_bytes = upload.read(limit + 1)
+        if len(raw_bytes) > limit:
+            return (
+                jsonify(success=False, error="حجم ملف JSON أكبر من الحد المسموح."),
+                413,
+            )
+
+        try:
+            payload = json.loads(raw_bytes.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return jsonify(success=False, error="ملف JSON غير صالح."), 400
+
+        try:
+            data = cv_service.normalize_cv_data(payload, strict=True)
+        except ValidationError as exc:
+            return jsonify(success=False, error=str(exc)), 400
+
+        try:
+            with update_lock:
+                cv_service.save_data(app.config["DATA_FILE"], data)
+                result = cv_service.generate_cv_files(
+                    data,
+                    app.config["HTML_OUTPUT"],
+                    app.config["PDF_OUTPUT"],
+                    timeout=app.config["PDF_TIMEOUT"],
+                    pdf_enabled=app.config["PDF_ENABLED"],
+                )
+        except OSError as exc:
+            logger.exception("تعذر حفظ البيانات المستوردة: %s", exc)
+            return jsonify(success=False, error="تعذر حفظ البيانات."), 500
+
+        if not result.html_ok:
+            return (
+                jsonify(
+                    success=False,
+                    error="تم استيراد البيانات، لكن تعذر توليد ملف HTML: "
+                    + (result.message or "سبب غير معروف."),
+                ),
+                500,
+            )
+        warning = None
+        if app.config["PDF_ENABLED"] and not result.pdf_ok:
+            warning = (
+                "تم استيراد البيانات، لكن تعذر إنشاء PDF: "
+                + (result.message or "سبب غير معروف.")
+            )
+        return jsonify(success=True, pdf=result.pdf_ok, warning=warning)
+
+    @app.get("/healthz")
+    def healthz():
+        return jsonify(
+            status="ok",
+            auth_enabled=bool(app.config["APP_PASSWORD"]),
+            pdf_enabled=bool(app.config["PDF_ENABLED"]),
+            pdf_engine_available=cv_service.browser_available(),
+            templates=list(cv_service.ALLOWED_TEMPLATES),
+        )
+
+    # --------------------------------------------------------- معالجة الأخطاء
+    def _api_request() -> bool:
+        return request.path.startswith("/import-json")
+
+    @app.errorhandler(400)
+    def bad_request(error):
+        message = getattr(error, "description", "طلب غير صالح.")
+        if _api_request():
+            return jsonify(success=False, error=message), 400
+        return render_template("error.html", code=400, message=message), 400
+
+    @app.errorhandler(404)
+    def not_found(error):
+        message = getattr(error, "description", "الصفحة غير موجودة.")
+        if _api_request():
+            return jsonify(success=False, error=message), 404
+        return render_template("error.html", code=404, message=message), 404
+
+    @app.errorhandler(413)
+    def too_large(error):
+        message = "حجم الطلب أكبر من الحد المسموح."
+        if _api_request():
+            return jsonify(success=False, error=message), 413
+        return render_template("error.html", code=413, message=message), 413
+
+    @app.errorhandler(500)
+    def server_error(error):
+        logger.error("خطأ داخلي غير متوقع: %s", error)
+        message = "حدث خطأ داخلي غير متوقع. راجع سجل الخادم."
+        if _api_request():
+            return jsonify(success=False, error=message), 500
+        return render_template("error.html", code=500, message=message), 500
+
+    return app
+
+
+def _data_from_form(form) -> dict:
+    """يحوّل بيانات النموذج إلى بنية السيرة الذاتية."""
+
+    def text(name: str) -> str:
+        return form.get(name, "")
+
+    companies = form.getlist("exp_company[]")
+    roles = form.getlist("exp_role[]")
+    years = form.getlist("exp_years[]")
+    experience = []
+    for index, company in enumerate(companies):
+        experience.append(
+            {
+                "company": company,
+                "role": roles[index] if index < len(roles) else "",
+                "years": years[index] if index < len(years) else "",
+            }
+        )
+
+    titles = form.getlist("proj_title[]")
+    descriptions = form.getlist("proj_desc[]")
+    projects = []
+    for index, title in enumerate(titles):
+        projects.append(
+            {
+                "title": title,
+                "description": descriptions[index] if index < len(descriptions) else "",
+            }
+        )
+
+    skills_raw = text("skills").replace("،", ",")
+    skills = [part.strip() for part in re.split(r"[,،\n]", skills_raw) if part.strip()]
+
+    return {
+        "template": text("template"),
+        "primary_color": text("primary_color"),
+        "name": text("name"),
+        "job_title": text("job_title"),
+        "email": text("email"),
+        "phone": text("phone"),
+        "photo": text("photo"),
+        "summary": text("summary"),
+        "skills": skills,
+        "experience": experience,
+        "projects": projects,
+    }
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    port = _env_int("PORT", 5000)
+    host = os.environ.get("HOST", "127.0.0.1")
+    print(f"Server running at http://{host}:{port}")
+    app.run(debug=False, host=host, port=port)
