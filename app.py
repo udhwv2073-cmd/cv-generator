@@ -178,6 +178,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def index():
         if request.method == "POST":
             data = _data_from_form(request.form)
+            requested_profile = (request.form.get("profile_name") or "").strip()
             warnings: list[str] = []
             if request.form.get("photo", "").strip() and not cv_service.is_safe_photo_url(
                 request.form.get("photo", "").strip()
@@ -189,8 +190,12 @@ def create_app(test_config: dict | None = None) -> Flask:
 
             try:
                 with update_lock:
+                    store = cv_service.load_store(app.config["DATA_FILE"])
+                    profile_name = requested_profile or store["active_profile"]
                     data = cv_service.normalize_cv_data(data, strict=False)
-                    cv_service.save_data(app.config["DATA_FILE"], data)
+                    store["active_profile"] = profile_name
+                    store["profiles"][profile_name] = data
+                    cv_service.save_store(app.config["DATA_FILE"], store)
                     result = cv_service.generate_cv_files(
                         data,
                         app.config["HTML_OUTPUT"],
@@ -227,8 +232,15 @@ def create_app(test_config: dict | None = None) -> Flask:
                 )
             return redirect(url_for("index"))
 
-        data = cv_service.load_data(app.config["DATA_FILE"])
-        return render_template("index.html", data=data)
+        store = cv_service.load_store(app.config["DATA_FILE"])
+        active = store["active_profile"]
+        data = store["profiles"].get(active, cv_service.default_data())
+        return render_template(
+            "index.html",
+            data=data,
+            profiles=list(store["profiles"].keys()),
+            active_profile=active,
+        )
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
@@ -297,6 +309,96 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.post("/profiles")
+    def manage_profiles():
+        action = (request.form.get("action") or "").strip()
+        target = (request.form.get("profile_name") or "").strip()
+        new_name = (request.form.get("new_name") or "").strip()
+        try:
+            with update_lock:
+                store = cv_service.load_store(app.config["DATA_FILE"])
+                profiles = store["profiles"]
+                active = store["active_profile"]
+
+                if action == "switch":
+                    name = cv_service._clean_profile_name(target, fallback=active)
+                    if name not in profiles:
+                        flash("السيرة المطلوبة غير موجودة.", "error")
+                    else:
+                        store["active_profile"] = name
+                        cv_service.save_store(app.config["DATA_FILE"], store)
+                        flash(f"تم فتح السيرة: {name}", "success")
+
+                elif action == "new":
+                    name = cv_service._clean_profile_name(new_name or "سيرة جديدة")
+                    base = name
+                    i = 2
+                    while name in profiles and i < 200:
+                        name = f"{base} ({i})"
+                        i += 1
+                    if name in profiles:
+                        flash("تعذر إنشاء اسم فريد للسيرة.", "error")
+                    elif len(profiles) >= cv_service.MAX_PROFILES:
+                        flash("تم الوصول للحد الأقصى من السير.", "error")
+                    else:
+                        profiles[name] = cv_service.default_data()
+                        store["active_profile"] = name
+                        cv_service.save_store(app.config["DATA_FILE"], store)
+                        flash(f"تم إنشاء سيرة جديدة: {name}", "success")
+
+                elif action == "duplicate":
+                    source = cv_service._clean_profile_name(target, fallback=active)
+                    if source not in profiles:
+                        source = active
+                    name = cv_service._clean_profile_name(new_name or f"{source} نسخة")
+                    base = name
+                    i = 2
+                    while name in profiles and i < 200:
+                        name = f"{base} ({i})"
+                        i += 1
+                    if len(profiles) >= cv_service.MAX_PROFILES:
+                        flash("تم الوصول للحد الأقصى من السير.", "error")
+                    else:
+                        profiles[name] = json.loads(json.dumps(profiles[source], ensure_ascii=False))
+                        store["active_profile"] = name
+                        cv_service.save_store(app.config["DATA_FILE"], store)
+                        flash(f"تم نسخ السيرة إلى: {name}", "success")
+
+                elif action == "rename":
+                    source = cv_service._clean_profile_name(target, fallback=active)
+                    name = cv_service._clean_profile_name(new_name)
+                    if source not in profiles:
+                        flash("السيرة المطلوبة غير موجودة.", "error")
+                    elif not new_name.strip():
+                        flash("اكتب اسمًا جديدًا للسيرة.", "error")
+                    elif name in profiles and name != source:
+                        flash("يوجد ملف بنفس الاسم.", "error")
+                    else:
+                        profiles[name] = profiles.pop(source)
+                        if active == source:
+                            store["active_profile"] = name
+                        cv_service.save_store(app.config["DATA_FILE"], store)
+                        flash("تمت إعادة تسمية السيرة.", "success")
+
+                elif action == "delete":
+                    source = cv_service._clean_profile_name(target, fallback=active)
+                    if source not in profiles:
+                        flash("السيرة المطلوبة غير موجودة.", "error")
+                    elif len(profiles) <= 1:
+                        flash("لا يمكن حذف السيرة الوحيدة.", "error")
+                    else:
+                        del profiles[source]
+                        if active == source:
+                            store["active_profile"] = next(iter(profiles))
+                        cv_service.save_store(app.config["DATA_FILE"], store)
+                        flash("تم حذف السيرة.", "success")
+                else:
+                    flash("إجراء غير معروف.", "error")
+        except (OSError, ValidationError) as exc:
+            logger.exception("تعذر تنفيذ إجراء الملفات: %s", exc)
+            flash("تعذر تنفيذ الإجراء. راجع سجل الخادم.", "error")
+        return redirect(url_for("index"))
 
     @app.get("/download-docx")
     def download_docx():

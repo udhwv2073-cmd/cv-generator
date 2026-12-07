@@ -151,8 +151,43 @@
                     {% if data.get('name') %}<a href="{{ url_for('download_docx') }}">📝 تحميل Word</a>{% endif %}
                 </div>
 
+                <section class="card" aria-label="إدارة السير">
+                    <div class="section-head">
+                        <h2>📁 السير الذاتية</h2>
+                        <span class="hint">يمكنك حفظ أكثر من سيرة والتبديل بينها.</span>
+                    </div>
+                    <div class="row" style="align-items:end;">
+                        <div class="form-group" style="flex:2;">
+                            <label for="profile_select">السيرة الحالية</label>
+                            <form method="POST" action="{{ url_for('manage_profiles') }}" id="profile-switch-form" style="display:flex; gap:8px; align-items:center;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="action" value="switch">
+                                <select id="profile_select" name="profile_name" style="flex:1;">
+                                    {% for p in profiles or [active_profile] %}
+                                    <option value="{{ p }}" {% if p == active_profile %}selected{% endif %}>{{ p }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="sub-btn">فتح</button>
+                            </form>
+                        </div>
+                        <div class="form-group" style="flex:3;">
+                            <label for="profile_new_name">اسم (لإنشاء/نسخ/إعادة تسمية)</label>
+                            <form method="POST" action="{{ url_for('manage_profiles') }}" id="profile-manage-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="profile_name" value="{{ active_profile }}">
+                                <input type="text" id="profile_new_name" name="new_name" maxlength="80" placeholder="مثال: سيرة مطور" style="flex:1; min-width:160px;">
+                                <button type="submit" name="action" value="new" class="sub-btn">جديدة</button>
+                                <button type="submit" name="action" value="duplicate" class="sub-btn">نسخ الحالية</button>
+                                <button type="submit" name="action" value="rename" class="sub-btn">إعادة تسمية</button>
+                                <button type="submit" name="action" value="delete" class="sub-btn danger-btn" onclick="return confirm('حذف السيرة الحالية؟ لا يمكن التراجع.');">حذف</button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
                 <form method="POST" action="{{ url_for('index') }}" id="cv-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="profile_name" value="{{ active_profile }}">
 
                     <section class="card">
                         <div class="section-head">
@@ -168,6 +203,8 @@
                                     <option value="modern" {% if selected_template == 'modern' %}selected{% endif %}>عصري (Modern)</option>
                                     <option value="classic" {% if selected_template == 'classic' %}selected{% endif %}>كلاسيكي (Classic)</option>
                                     <option value="ats" {% if selected_template == 'ats' %}selected{% endif %}>متوافق مع ATS</option>
+                                    <option value="formal" {% if selected_template == 'formal' %}selected{% endif %}>رسمي (Formal)</option>
+                                    <option value="elegant" {% if selected_template == 'elegant' %}selected{% endif %}>أنيق (Elegant)</option>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -451,7 +488,8 @@
                         <div id="jobMatchResults" hidden style="margin-top: 14px;">
                             <div class="job-score"><strong id="jobScore">0%</strong><span class="hint" id="jobScoreText">تغطية الكلمات المفتاحية</span></div>
                             <div class="progress"><div id="jobProgress"></div></div>
-                            <div><strong>مطابقة:</strong><div class="chips" id="matchedKeywords"></div></div>
+                            <div style="margin-top:10px;"><strong>حسب القسم:</strong><div id="sectionScores" style="margin-top:8px; display:grid; gap:6px;"></div></div>
+                            <div style="margin-top:10px;"><strong>مطابقة:</strong><div class="chips" id="matchedKeywords"></div></div>
                             <div><strong>ناقصة:</strong><div class="chips" id="missingKeywords"></div></div>
                         </div>
                     </details>
@@ -1016,8 +1054,35 @@
                         document.getElementById("jobScoreText").textContent = "تغطية " + result.matched.length + " من " + result.total + " كلمة مفتاحية";
                         const matched = document.getElementById("matchedKeywords");
                         const missing = document.getElementById("missingKeywords");
+                        const sectionScores = document.getElementById("sectionScores");
                         matched.replaceChildren();
                         missing.replaceChildren();
+                        sectionScores.replaceChildren();
+                        (result.sections || []).forEach(function (section) {
+                            const row = document.createElement("div");
+                            row.style.display = "grid";
+                            row.style.gridTemplateColumns = "120px 1fr 42px";
+                            row.style.gap = "8px";
+                            row.style.alignItems = "center";
+                            const label = document.createElement("span");
+                            label.className = "hint";
+                            label.textContent = section.label;
+                            const bar = document.createElement("div");
+                            bar.className = "progress";
+                            bar.style.margin = "0";
+                            const fill = document.createElement("div");
+                            fill.style.width = (section.score || 0) + "%";
+                            fill.style.height = "100%";
+                            fill.style.background = "linear-gradient(90deg, #2b6cb0, #4299e1)";
+                            bar.appendChild(fill);
+                            const val = document.createElement("strong");
+                            val.style.fontSize = "12px";
+                            val.textContent = (section.score || 0) + "%";
+                            row.appendChild(label);
+                            row.appendChild(bar);
+                            row.appendChild(val);
+                            sectionScores.appendChild(row);
+                        });
                         result.matched.forEach(function (word) {
                             const chip = document.createElement("span");
                             chip.className = "chip good";

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ name }} - السيرة الذاتية</title>
+    <style>
+        @page { size: A4; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin:0; font-family: 'Segoe UI', Tahoma, sans-serif; color:#24324a; background:#e9edf3; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+        .page { width:210mm; min-height:297mm; margin:18px auto; background:#fff; display:grid; grid-template-columns: 72mm 1fr; box-shadow:0 10px 28px rgba(0,0,0,.08); overflow:hidden; }
+        .side { background: {{ primary_color }}; color:#fff; padding:28px 22px; }
+        .photo { width:110px; height:110px; border-radius:50%; object-fit:cover; border:4px solid rgba(255,255,255,.35); display:block; margin:0 auto 16px; }
+        .side h1 { margin:0; font-size:24px; text-align:center; line-height:1.3; }
+        .side .title { margin:8px 0 18px; text-align:center; color:rgba(255,255,255,.9); font-size:13px; }
+        .side-block { margin-top:18px; }
+        .side-block h2 { margin:0 0 8px; font-size:13px; border-bottom:1px solid rgba(255,255,255,.35); padding-bottom:6px; }
+        .side-block p, .side-block li { font-size:12px; color:rgba(255,255,255,.95); margin:0 0 6px; word-break:break-word; }
+        .side-block ul { margin:0; padding-right:16px; }
+        .side a { color:#fff; text-decoration:none; }
+        .main { padding:30px 28px; }
+        .section { margin-bottom:18px; page-break-inside:avoid; }
+        .section h2 { margin:0 0 10px; color:{{ primary_color }}; font-size:16px; display:flex; align-items:center; gap:8px; }
+        .section h2::after { content:""; flex:1; height:1px; background:#dbe4f0; }
+        .item { margin-bottom:12px; }
+        .item-top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+        .item-title { font-weight:700; color:#182033; }
+        .item-sub { color:#5b667a; font-size:13px; }
+        .item-period { color:{{ primary_color }}; font-size:12px; font-weight:700; white-space:nowrap; }
+        .item-desc { margin-top:4px; color:#42506a; font-size:13px; white-space:pre-line; }
+        .skill { display:inline-block; margin:0 0 6px 6px; padding:4px 8px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25); border-radius:999px; font-size:11px; }
+        @media print { body{background:#fff;} .page{margin:0; width:auto; min-height:auto; box-shadow:none;} .section,.item{break-inside:avoid-page; page-break-inside:avoid;} }
+        @media (max-width: 900px) { .page{width:auto; margin:0; grid-template-columns:1fr;} .side{text-align:center;} .side-block{text-align:right;} }
+    </style>
+</head>
+<body>
+<div class="page">
+    <aside class="side">
+        {% if photo %}<img class="photo" src="{{ photo }}" alt="الصورة الشخصية">{% endif %}
+        <h1>{{ name or 'الاسم الكامل' }}</h1>
+        <div class="title">{{ job_title or 'المسمى الوظيفي' }}</div>
+
+        <div class="side-block">
+            <h2>التواصل</h2>
+            {% if email %}<p>📧 {{ email }}</p>{% endif %}
+            {% if phone %}<p>📱 {{ phone }}</p>{% endif %}
+        </div>
+
+        {% if skills %}
+        <div class="side-block">
+            <h2>المهارات</h2>
+            <div>{% for skill in skills %}<span class="skill">{{ skill }}</span>{% endfor %}</div>
+        </div>
+        {% endif %}
+
+        {% if languages %}
+        <div class="side-block">
+            <h2>اللغات</h2>
+            <ul>{% for item in languages %}<li>{{ item.name }}{% if item.level %} — {{ item.level }}{% endif %}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+
+        {% if links %}
+        <div class="side-block">
+            <h2>الروابط</h2>
+            <ul>{% for item in links %}<li>{% if item.label %}{{ item.label }}: {% endif %}<a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.url }}</a></li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+    </aside>
+
+    <main class="main">
+        {% for section in section_order %}
+            {% if section == 'summary' and summary %}
+            <section class="section"><h2>نبذة مهنية</h2><div class="item-desc">{{ summary }}</div></section>
+            {% elif section == 'experience' and experience %}
+            <section class="section"><h2>الخبرات العملية</h2>
+                {% for item in experience %}
+                <div class="item">
+                    <div class="item-top"><div><div class="item-title">{{ item.role }}</div><div class="item-sub">{{ item.company }}</div></div><div class="item-period">{{ item.period or item.years }}</div></div>
+                    {% if item.description %}<div class="item-desc">{{ item.description }}</div>{% endif %}
+                </div>
+                {% endfor %}
+            </section>
+            {% elif section == 'projects' and projects %}
+            <section class="section"><h2>المشاريع</h2>
+                {% for item in projects %}
+                <div class="item">
+                    <div class="item-title">{{ item.title }}</div>
+                    {% if item.description %}<div class="item-desc">{{ item.description }}</div>{% endif %}
+                    {% if item.url %}<div class="item-sub"><a href="{{ item.url }}" target="_blank" rel="noopener" style="color:{{ primary_color }}; text-decoration:none;">{{ item.url }}</a></div>{% endif %}
+                </div>
+                {% endfor %}
+            </section>
+            {% elif section == 'education' and education %}
+            <section class="section"><h2>التعليم</h2>
+                {% for item in education %}
+                <div class="item">
+                    <div class="item-top"><div><div class="item-title">{{ item.degree }}{% if item.field %} - {{ item.field }}{% endif %}</div><div class="item-sub">{{ item.institution }}</div></div><div class="item-period">{{ item.years }}</div></div>
+                    {% if item.description %}<div class="item-desc">{{ item.description }}</div>{% endif %}
+                </div>
+                {% endfor %}
+            </section>
+            {% elif section == 'certificates' and certificates %}
+            <section class="section"><h2>الشهادات</h2>
+                {% for item in certificates %}
+                <div class="item">
+                    <div class="item-top"><div class="item-title">{{ item.name }}</div><div class="item-period">{{ item.year }}</div></div>
+                    <div class="item-sub">{{ item.issuer }}{% if item.url %} — <a href="{{ item.url }}" target="_blank" rel="noopener" style="color:{{ primary_color }}; text-decoration:none;">رابط التحقق</a>{% endif %}</div>
+                </div>
+                {% endfor %}
+            </section>
+            {% elif section == 'skills' and skills %}
+            {# skills shown in sidebar; keep main clean #}
+            {% elif section == 'languages' and languages %}
+            {# shown in sidebar #}
+            {% elif section == 'links' and links %}
+            {# shown in sidebar #}
+            {% endif %}
+        {% endfor %}
+    </main>
+</div>
+</body>
+</html>

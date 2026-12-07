@@ -36,9 +36,12 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 FALLBACK_TEMPLATE = BASE_DIR / "cv_template.html"
 
-ALLOWED_TEMPLATES = ("classic", "modern", "ats")
+ALLOWED_TEMPLATES = ("classic", "modern", "ats", "formal", "elegant")
 DEFAULT_TEMPLATE = "modern"
 DEFAULT_COLOR = "#2b6cb0"
+DEFAULT_PROFILE_NAME = "الافتراضي"
+MAX_PROFILE_NAME = 80
+MAX_PROFILES = 20
 
 DEFAULT_SECTION_ORDER = (
     "summary",
@@ -126,6 +129,99 @@ def default_data() -> dict:
         "links": [],
         "section_order": list(DEFAULT_SECTION_ORDER),
     }
+
+
+def _clean_profile_name(value, *, fallback: str = DEFAULT_PROFILE_NAME) -> str:
+    name = str(value or "").strip()
+    if not name:
+        name = fallback
+    name = re.sub(r"\s+", " ", name)[:MAX_PROFILE_NAME].strip()
+    return name or fallback
+
+
+def default_store() -> dict:
+    return {
+        "version": 2,
+        "active_profile": DEFAULT_PROFILE_NAME,
+        "profiles": {DEFAULT_PROFILE_NAME: default_data()},
+    }
+
+
+def _is_store(raw) -> bool:
+    return (
+        isinstance(raw, dict)
+        and isinstance(raw.get("profiles"), dict)
+        and ("active_profile" in raw or "active" in raw)
+    )
+
+
+def normalize_store(raw, *, strict: bool = False) -> dict:
+    """يدعم الصيغة القديمة (بيانات مسطحة) والجديدة (ملفات متعددة)."""
+    if not isinstance(raw, dict):
+        return default_store()
+
+    if not _is_store(raw):
+        # صيغة قديمة: ملف سيرة واحد.
+        return {
+            "version": 2,
+            "active_profile": DEFAULT_PROFILE_NAME,
+            "profiles": {
+                DEFAULT_PROFILE_NAME: normalize_cv_data(raw, strict=strict)
+            },
+        }
+
+    profiles_raw = raw.get("profiles") or {}
+    profiles: dict[str, dict] = {}
+    for key, value in profiles_raw.items():
+        if not isinstance(value, dict):
+            if strict:
+                raise ValidationError("بيانات الملف الشخصي يجب أن تكون كائناً.")
+            continue
+        name = _clean_profile_name(key)
+        if not name or name in profiles:
+            # تجنب التصادم بصمت عند التطبيع غير الصارم.
+            suffix = 2
+            base = name
+            while name in profiles and suffix < 200:
+                name = f"{base} ({suffix})"
+                suffix += 1
+        try:
+            profiles[name] = normalize_cv_data(value, strict=strict)
+        except ValidationError:
+            if strict:
+                raise
+            continue
+        if len(profiles) >= MAX_PROFILES:
+            break
+
+    if not profiles:
+        profiles = {DEFAULT_PROFILE_NAME: default_data()}
+
+    active = _clean_profile_name(
+        raw.get("active_profile") or raw.get("active"), fallback=next(iter(profiles))
+    )
+    if active not in profiles:
+        # لا نخترع ملفًا جديدًا عند تحميل بيانات غير صارمة.
+        active = next(iter(profiles))
+    return {"version": 2, "active_profile": active, "profiles": profiles}
+
+
+def active_profile_name(store: dict) -> str:
+    store = normalize_store(store, strict=False)
+    return store["active_profile"]
+
+
+def get_profile_data(store: dict, name: str | None = None) -> dict:
+    store = normalize_store(store, strict=False)
+    chosen = _clean_profile_name(name, fallback=store["active_profile"])
+    if chosen not in store["profiles"]:
+        chosen = store["active_profile"]
+    return store["profiles"][chosen]
+
+
+def list_profiles(store: dict) -> list[str]:
+    store = normalize_store(store, strict=False)
+    return list(store["profiles"].keys())
 
 
 def is_safe_photo_url(value: str) -> bool:
@@ -566,24 +662,62 @@ def _quarantine_corrupt_file(path: Path) -> None:
         logger.error("تعذر نقل ملف البيانات التالف %s: %s", path, exc)
 
 
-def load_data(path) -> dict:
-    """يحمّل البيانات بأمان؛ يعيد قيماً افتراضية إذا كان الملف تالفاً أو غائباً."""
+def load_store(path) -> dict:
+    """يحمّل مخزن السير (متعدد الملفات) مع توافق للصيغة القديمة."""
     path = Path(path)
     if not path.exists():
-        return default_data()
+        return default_store()
     try:
         with path.open("r", encoding="utf-8") as handle:
             raw = json.load(handle)
     except (OSError, json.JSONDecodeError) as exc:
         logger.error("تعذر قراءة %s: %s", path, exc)
         _quarantine_corrupt_file(path)
-        return default_data()
+        return default_store()
 
     if not isinstance(raw, dict):
         logger.warning("محتوى %s ليس كائناً؛ سيتم نقله جانباً.", path)
         _quarantine_corrupt_file(path)
-        return default_data()
-    return normalize_cv_data(raw, strict=False)
+        return default_store()
+    return normalize_store(raw, strict=False)
+
+
+def save_store(path, store: dict) -> dict:
+    """يحفظ مخزن السير بصيغة ذرّية ويعيد النسخة المُطبّعة."""
+    normalized = normalize_store(store, strict=False)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with _data_lock:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
+        )
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+                json.dump(normalized, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+
+            if path.exists():
+                backup = path.with_name(f"{path.name}.bak")
+                try:
+                    shutil.copy2(path, backup)
+                except OSError as exc:
+                    logger.warning("تعذر إنشاء نسخة احتياطية %s: %s", backup, exc)
+
+            os.replace(tmp_path, path)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+    return normalized
+
+
+def load_data(path) -> dict:
+    """توافق خلفي: يعيد بيانات السيرة النشطة فقط."""
+    store = load_store(path)
+    return get_profile_data(store)
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -603,34 +737,16 @@ def _atomic_write_text(path: Path, text: str) -> None:
         raise
 
 
-def save_data(path, data: dict) -> None:
-    """كتابة ذرّية مع نسخة احتياطية .bak للحفاظ على البيانات."""
+def save_data(path, data: dict, profile_name: str | None = None) -> dict:
+    """يحفظ بيانات سيرة ضمن المخزن (مع الحفاظ على بقية الملفات)."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    with _data_lock:
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
-        )
-        tmp_path = Path(tmp_name)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-                json.dump(data, handle, ensure_ascii=False, indent=2)
-                handle.write("\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-
-            if path.exists():
-                backup = path.with_name(f"{path.name}.bak")
-                try:
-                    shutil.copy2(path, backup)
-                except OSError as exc:
-                    logger.warning("تعذر إنشاء نسخة احتياطية %s: %s", backup, exc)
-
-            os.replace(tmp_path, path)
-        except Exception:
-            tmp_path.unlink(missing_ok=True)
-            raise
+    store = load_store(path)
+    active = _clean_profile_name(profile_name, fallback=store["active_profile"])
+    if active not in store["profiles"] and len(store["profiles"]) >= MAX_PROFILES:
+        raise ValidationError(f"لا يمكن تجاوز {MAX_PROFILES} سيرة.")
+    store["profiles"][active] = normalize_cv_data(data, strict=False)
+    store["active_profile"] = active
+    return save_store(path, store)
 
 
 _env = Environment(
@@ -1015,34 +1131,36 @@ def cv_plain_text(data: dict) -> str:
     parts: list[str] = [
         str(data.get("name") or ""),
         str(data.get("job_title") or ""),
-        str(data.get("summary") or ""),
-        *[str(item) for item in data.get("skills") or []],
     ]
-    for exp in data.get("experience") or []:
-        parts.extend(
-            str(exp.get(key) or "")
-            for key in ("company", "role", "description", "period", "years")
-        )
-    for project in data.get("projects") or []:
-        parts.extend(
-            str(project.get(key) or "") for key in ("title", "description")
-        )
-    for education in data.get("education") or []:
-        parts.extend(
-            str(education.get(key) or "")
-            for key in ("institution", "degree", "field", "description", "years")
-        )
-    for certificate in data.get("certificates") or []:
-        parts.extend(
-            str(certificate.get(key) or "")
-            for key in ("name", "issuer", "year")
-        )
-    for language in data.get("languages") or []:
-        parts.extend(
-            str(language.get(key) or "") for key in ("name", "level")
-        )
-    for link in data.get("links") or []:
-        parts.append(str(link.get("label") or ""))
+    for section in DEFAULT_SECTION_ORDER:
+        parts.append(_section_plain_text(data, section))
+    return "\n".join(part for part in parts if part)
+
+
+def _section_plain_text(data: dict, section: str) -> str:
+    parts: list[str] = []
+    if section == "summary":
+        parts.append(str(data.get("summary") or ""))
+    elif section == "skills":
+        parts.extend(str(item) for item in (data.get("skills") or []))
+    elif section == "experience":
+        for item in data.get("experience") or []:
+            parts.extend(str(item.get(k) or "") for k in ("company", "role", "period", "years", "description"))
+    elif section == "projects":
+        for item in data.get("projects") or []:
+            parts.extend(str(item.get(k) or "") for k in ("title", "description", "url"))
+    elif section == "education":
+        for item in data.get("education") or []:
+            parts.extend(str(item.get(k) or "") for k in ("institution", "degree", "field", "description", "years"))
+    elif section == "certificates":
+        for item in data.get("certificates") or []:
+            parts.extend(str(item.get(k) or "") for k in ("name", "issuer", "year"))
+    elif section == "languages":
+        for item in data.get("languages") or []:
+            parts.extend(str(item.get(k) or "") for k in ("name", "level"))
+    elif section == "links":
+        for item in data.get("links") or []:
+            parts.extend(str(item.get(k) or "") for k in ("label", "url"))
     return "\n".join(part for part in parts if part)
 
 
@@ -1065,9 +1183,32 @@ def analyze_job_match(
 
     total = len(keywords)
     score = round(100 * len(matched) / total) if total else 0
+
+    # درجة لكل قسم (لإظهار أين النقص).
+    section_scores = []
+    for section in DEFAULT_SECTION_ORDER:
+        text = _section_plain_text(data, section)
+        section_keywords = {
+            _normalize_keyword(item)
+            for item in extract_keywords(text, limit=500)
+        }
+        section_matched = [
+            kw for kw in keywords if _normalize_keyword(kw) in section_keywords
+        ]
+        section_scores.append(
+            {
+                "key": section,
+                "label": SECTION_LABELS.get(section, section),
+                "matched": len(section_matched),
+                "total": total,
+                "score": round(100 * len(section_matched) / total) if total else 0,
+            }
+        )
+
     return {
         "score": score,
         "matched": matched,
         "missing": missing,
         "total": total,
+        "sections": section_scores,
     }

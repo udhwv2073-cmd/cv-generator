@@ -93,9 +93,18 @@ def test_save_data_creates_backup_and_is_valid_json(tmp_path):
     cv_service.save_data(path, first)
     cv_service.save_data(path, second)
 
-    assert json.loads(path.read_text(encoding="utf-8"))["name"] == "الثاني"
-    backup = Path(str(path) + ".bak")
-    assert json.loads(backup.read_text(encoding="utf-8"))["name"] == "الأول"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    active = raw.get("active_profile")
+    name = raw["profiles"][active]["name"] if isinstance(raw.get("profiles"), dict) else raw["name"]
+    assert name == "الثاني"
+    backup = path.with_name("cv_data.json.bak")
+    assert backup.is_file()
+    raw_b = json.loads(backup.read_text(encoding="utf-8"))
+    if isinstance(raw_b.get("profiles"), dict):
+        name_b = raw_b["profiles"][raw_b.get("active_profile")]["name"]
+    else:
+        name_b = raw_b["name"]
+    assert name_b == "الأول"
 
 
 def test_generate_html_only(tmp_path):

@@ -34,6 +34,13 @@ def form_data(token, **overrides):
     data.update(overrides)
     return data
 
+def saved_cv(app):
+    raw = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and isinstance(raw.get("profiles"), dict):
+        active = raw.get("active_profile") or next(iter(raw["profiles"]))
+        return raw["profiles"][active]
+    return raw
+
 
 def full_form_data(token):
     data = form_data(token)
@@ -87,7 +94,7 @@ def test_post_saves_data_and_generates_html(app, client):
     response = client.post("/", data=form_data(token))
     assert response.status_code == 302
 
-    saved = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    saved = saved_cv(app)
     assert saved["name"] == "أحمد محمد"
     assert saved["skills"] == ["Python", "Flask"]
 
@@ -117,7 +124,7 @@ def test_invalid_photo_blanked_and_warned(app, client):
     assert response.status_code == 200
     assert "تم تجاهل رابط الصورة" in response.get_data(as_text=True)
 
-    saved = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    saved = saved_cv(app)
     assert saved["photo"] == ""
     html = Path(app.config["HTML_OUTPUT"]).read_text(encoding="utf-8")
     assert "onerror" not in html
@@ -278,7 +285,7 @@ def test_post_saves_new_sections_and_periods(app, client):
     response = client.post("/", data=full_form_data(token))
     assert response.status_code == 302
 
-    saved = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    saved = saved_cv(app)
     assert saved["experience"][0]["period"] == "2022 - حتى الآن"
     assert saved["experience"][0]["description"] == "بناء الخدمات ومتابعة الإنتاج"
     assert saved["projects"][0]["url"] == "https://example.com/project"
@@ -370,3 +377,76 @@ def test_csp_allows_srcdoc_preview(client):
     csp = client.get("/").headers["Content-Security-Policy"]
     assert "frame-src" in csp
     assert "about:" in csp
+
+def test_analyze_job_returns_section_scores(client):
+    token = csrf_token(client)
+    response = client.post(
+        "/analyze-job",
+        data={
+            "csrf_token": token,
+            "job_description": "مطلوب مطور Python يجيد Flask و Kubernetes",
+            "summary": "مطور Python",
+            "skills": "Python, Flask",
+            "exp_company[]": [""],
+            "exp_role[]": [""],
+            "exp_years[]": [""],
+            "proj_title[]": [""],
+            "proj_desc[]": [""],
+        },
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert "sections" in payload
+    labels = {item["label"] for item in payload["sections"]}
+    assert "المهارات" in labels
+    skills = next(item for item in payload["sections"] if item["key"] == "skills")
+    assert skills["score"] >= 0
+    assert skills["total"] == payload["total"]
+
+
+def test_profile_create_switch_duplicate_delete(app, client):
+    token = csrf_token(client)
+    # create
+    r = client.post("/profiles", data={"csrf_token": token, "action": "new", "new_name": "سيرة مطور"})
+    assert r.status_code == 302
+    store = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    assert "سيرة مطور" in store["profiles"]
+    assert store["active_profile"] == "سيرة مطور"
+
+    # save data into active profile
+    token = csrf_token(client)
+    client.post("/", data=form_data(token, name="اسم المطور"))
+    store = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    assert store["profiles"]["سيرة مطور"]["name"] == "اسم المطور"
+
+    # duplicate
+    token = csrf_token(client)
+    r = client.post("/profiles", data={"csrf_token": token, "action": "duplicate", "profile_name": "سيرة مطور", "new_name": "نسخة"})
+    assert r.status_code == 302
+    store = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    assert store["profiles"]["نسخة"]["name"] == "اسم المطور"
+
+    # switch
+    token = csrf_token(client)
+    r = client.post("/profiles", data={"csrf_token": token, "action": "switch", "profile_name": "سيرة مطور"})
+    assert r.status_code == 302
+    store = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    assert store["active_profile"] == "سيرة مطور"
+
+    # delete
+    token = csrf_token(client)
+    r = client.post("/profiles", data={"csrf_token": token, "action": "delete", "profile_name": "نسخة"})
+    assert r.status_code == 302
+    store = json.loads(Path(app.config["DATA_FILE"]).read_text(encoding="utf-8"))
+    assert "نسخة" not in store["profiles"]
+
+
+def test_new_templates_render(client):
+    for template in ("formal", "elegant"):
+        token = csrf_token(client)
+        data = full_form_data(token)
+        data["template"] = template
+        resp = client.post("/preview", data=data)
+        assert resp.status_code == 200
+        html = resp.get_data(as_text=True)
+        assert "أحمد محمد" in html
