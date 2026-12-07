@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>السيرة الذاتية - {{name}}</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.6; }
+        h1 { color: #2c3e50; }
+        .section { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h1>{{name}}</h1>
+    <p><strong>المسمى الوظيفي:</strong> {{job_title}}</p>
+    <p>البريد: {{email}} | الهاتف: {{phone}}</p>
+    
+    <div class="section">
+        <h2>الملخص</h2>
+        <p>{{summary}}</p>
+    </div>
+
+    <div class="section">
+        <h2>المهارات</h2>
+        <ul>
+            {% for skill in skills %}
+            <li>{{skill}}</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>الخبرة العملية</h2>
+        {% for exp in experience %}
+        <p><strong>{{exp.company}}</strong> - {{exp.role}} ({{exp.years}})</p>
+        {% endfor %}
+    </div>
+</body>
+</html>

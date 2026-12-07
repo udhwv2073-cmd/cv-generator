@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>منصة توليد السيرة الذاتية - الإصدار الاحترافي</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f7fafc; margin: 0; padding: 20px; color: #2d3748; }
+        .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2b6cb0; margin-bottom: 25px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #4a5568; }
+        input[type="text"], input[type="email"], input[type="color"], textarea, select { width: 100%; padding: 10px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+        textarea { resize: vertical; height: 90px; }
+        .row { display: flex; gap: 15px; }
+        .row .form-group { flex: 1; }
+        .btn { background: #3182ce; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; transition: background 0.2s; }
+        .btn:hover { background: #2b6cb0; }
+        .success-box { background: #c6f6d5; color: #22543d; padding: 15px; border-radius: 6px; margin-bottom: 20px; font-weight: bold; }
+        .actions { margin-top: 20px; display: flex; gap: 10px; }
+        .actions a { flex: 1; text-align: center; background: #edf2f7; color: #2b6cb0; padding: 10px; text-decoration: none; border-radius: 6px; font-weight: bold; }
+        .actions a:hover { background: #e2e8f0; }
+        .dynamic-item { background: #edf2f7; padding: 12px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #e2e8f0; }
+        .sub-btn { background: #4a5568; color: white; border: none; padding: 6px 12px; font-size: 13px; border-radius: 4px; cursor: pointer; margin-top: 5px; }
+        .sub-btn:hover { background: #2d3748; }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: #ebf8ff; padding: 10px 15px; border-radius: 6px; }
+        .top-nav a { color: #2b6cb0; text-decoration: none; font-weight: bold; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-nav">
+            <span>🌟 الإصدار الاحترافي الكامل</span>
+            <div>
+                <a href="/export-json" target="_blank">📥 تصدير البيانات (JSON)</a> | 
+                <a href="#" onclick="document.getElementById('importFile').click(); return false;">📤 استيراد بيانات</a>
+                <input type="file" id="importFile" style="display:none" onchange="uploadJson(this)">
+            </div>
+        </div>
+
+        <h1>🛠️ مولد السيرة الذاتية الاحترافي</h1>
+        
+        {% if message %}
+        <div class="success-box">{{ message }}</div>
+        <div class="actions">
+            <a href="/preview" target="_blank">📄 استعراض HTML</a>
+            <a href="/download" target="_blank">⬇️ تحميل PDF</a>
+        </div>
+        <hr style="margin: 25px 0; border:0; border-top:1px solid #e2e8f0;">
+        {% endif %}
+
+        <form method="POST">
+            <div class="row">
+                <div class="form-group">
+                    <label>اختر القالب:</label>
+                    <select name="template">
+                        <option value="modern" {% if data.template == 'modern' %}selected{% endif %}>عصري (Modern)</option>
+                        <option value="classic" {% if data.template == 'classic' %}selected{% endif %}>كلاسيكي (Classic)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>اللون الرئيسي للقالب:</label>
+                    <input type="color" name="primary_color" value="{{ data.primary_color | default('#2b6cb0') }}" style="height: 42px; padding: 2px;">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label>الاسم الكامل:</label>
+                    <input type="text" name="name" value="{{ data.name }}" required>
+                </div>
+                <div class="form-group">
+                    <label>المسمى الوظيفي:</label>
+                    <input type="text" name="job_title" value="{{ data.job_title }}" required>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label>البريد الإلكتروني:</label>
+                    <input type="email" name="email" value="{{ data.email }}" required>
+                </div>
+                <div class="form-group">
+                    <label>رقم الهاتف:</label>
+                    <input type="text" name="phone" value="{{ data.phone }}" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>رابط الصورة الشخصية (URL أو مسار الصورة):</label>
+                <input type="text" name="photo" value="{{ data.photo }}" placeholder="مثال: https://example.com/photo.jpg">
+            </div>
+
+            <div class="form-group">
+                <label>نبذة عني (الملخص):</label>
+                <textarea name="summary" required>{{ data.summary }}</textarea>
+            </div>
+
+            <div class="form-group">
+                <label>المهارات (افصل بينها بفواصل):</label>
+                <input type="text" name="skills" value="{{ data.skills | join(', ') }}" required>
+            </div>
+
+            <div class="form-group">
+                <label>💼 الخبرات العملية:</label>
+                <div id="experience-container">
+                    {% for exp in data.experience %}
+                    <div class="dynamic-item">
+                        <input type="text" name="exp_company[]" value="{{ exp.company }}" placeholder="اسم الشركة" style="margin-bottom: 5px;">
+                        <input type="text" name="exp_role[]" value="{{ exp.role }}" placeholder="المسمى الوظيفي" style="margin-bottom: 5px;">
+                        <input type="text" name="exp_years[]" value="{{ exp.years }}" placeholder="فترة العمل (مثال: 2022 - 2024)">
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="sub-btn" onclick="addExperience()">➕ إضافة خبرة أخرى</button>
+            </div>
+
+            <div class="form-group">
+                <label>🛠️ المشاريع البارزة:</label>
+                <div id="projects-container">
+                    {% for proj in data.projects %}
+                    <div class="dynamic-item">
+                        <input type="text" name="proj_title[]" value="{{ proj.title }}" placeholder="عنوان المشروع" style="margin-bottom: 5px;">
+                        <input type="text" name="proj_desc[]" value="{{ proj.description }}" placeholder="وصف موجز للمشروع">
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="sub-btn" onclick="addProject()">➕ إضافة مشروع آخر</button>
+            </div>
+
+            <button type="submit" class="btn" style="margin-top: 15px;">🚀 تحديث وتوليد السيرة الذاتية الاحترافية</button>
+        </form>
+    </div>
+
+    <script>
+        function addExperience() {
+            const container = document.getElementById('experience-container');
+            const div = document.createElement('div');
+            div.className = 'dynamic-item';
+            div.innerHTML = `
+                <input type="text" name="exp_company[]" placeholder="اسم الشركة" style="margin-bottom: 5px;">
+                <input type="text" name="exp_role[]" placeholder="المسمى الوظيفي" style="margin-bottom: 5px;">
+                <input type="text" name="exp_years[]" placeholder="فترة العمل (مثال: 2022 - 2024)">
+            `;
+            container.appendChild(div);
+        }
+
+        function addProject() {
+            const container = document.getElementById('projects-container');
+            const div = document.createElement('div');
+            div.className = 'dynamic-item';
+            div.innerHTML = `
+                <input type="text" name="proj_title[]" placeholder="عنوان المشروع" style="margin-bottom: 5px;">
+                <input type="text" name="proj_desc[]" placeholder="وصف موجز للمشروع">
+            `;
+            container.appendChild(div);
+        }
+
+        function uploadJson(input) {
+            if (input.files && input.files[0]) {
+                const formData = new FormData();
+                formData.append('file', input.files[0]);
+                fetch('/import-json', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => {
+                    if(data.success) {
+                        alert('تم استيراد البيانات بنجاح!');
+                        location.reload();
+                    } else {
+                        alert('حدث خطأ أثناء الاستيراد.');
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>السيرة الذاتية - {{name}}</title>
+    <style>
+        :root { --primary-color: {{ primary_color | default('#2b6cb0') }}; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #333; line-height: 1.6; }
+        .header { border-bottom: 2px solid var(--primary-color); padding-bottom: 15px; margin-bottom: 25px; display: flex; align-items: center; gap: 20px; }
+        .avatar { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary-color); }
+        h1 { margin: 0; color: #111; font-size: 28px; }
+        .job-title { font-size: 18px; color: var(--primary-color); margin-top: 5px; font-weight: bold; }
+        .contact { font-size: 14px; color: #666; margin-top: 10px; }
+        .section { margin-bottom: 25px; }
+        .section-title { font-size: 20px; color: var(--primary-color); border-bottom: 1px solid #ddd; padding-bottom: 5px; margin-bottom: 10px; }
+        ul { padding-right: 20px; }
+        li { margin-bottom: 5px; }
+        .item-block { margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        {% if photo %}
+        <img src="{{ photo }}" alt="الصورة الشخصية" class="avatar">
+        {% endif %}
+        <div>
+            <h1>{{name}}</h1>
+            <div class="job-title">{{job_title}}</div>
+            <div class="contact">البريد: {{email}} | الهاتف: {{phone}}</div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">الملخص المهني</div>
+        <p>{{summary}}</p>
+    </div>
+
+    <div class="section">
+        <div class="section-title">المهارات التقنية</div>
+        <ul>
+            {% for skill in skills %}
+            <li>{{skill}}</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="section">
+        <div class="section-title">الخبرات العملية</div>
+        {% for exp in experience %}
+        <div class="item-block">
+            <p><strong>{{exp.company}}</strong> - {{exp.role}} ({{exp.years}})</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if projects and projects|length > 0 %}
+    <div class="section">
+        <div class="section-title">المشاريع البارزة</div>
+        {% for proj in projects %}
+        <div class="item-block">
+            <p><strong>{{proj.title}}</strong>: {{proj.description}}</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</body>
+</html>

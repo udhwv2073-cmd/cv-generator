@@ -1,0 +1,15 @@
+# Environment
+.env
+venv/
+__pycache__/
+*.pyc
+
+# Data & Output
+my_cv.html
+my_cv.pdf
+cv_data.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
