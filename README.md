@@ -4,17 +4,17 @@
 
 **تطبيق Flask لبناء سيرة ذاتية عربية متكاملة — معاينة حية، خمسة قوالب، وتصدير فوري إلى HTML و PDF و Word بدعم RTL كامل.**
 
-[![CI](https://github.com/udhwv2073-cmd/cv-generator/actions/workflows/tests.yml/badge.svg)](https://github.com/udhwv2073-cmd/cv-generator/actions/workflows/tests.yml)
+[![CI](https://github.com/udhwv2073-cmd/udhwv2073-cmd.github.io/actions/workflows/tests.yml/badge.svg)](https://github.com/udhwv2073-cmd/udhwv2073-cmd.github.io/actions/workflows/tests.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![RTL](https://img.shields.io/badge/RTL-supported-0A7EA4)](#)
-[![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/udhwv2073-cmd/cv-generator/pulls)
+[![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/udhwv2073-cmd/udhwv2073-cmd.github.io/pulls)
 
 [المميزات](#features) · [التشغيل](#quickstart) · [الاستخدام](#usage) · [البيئة](#env) · [Docker](#docker) · [النشر](#deploy) · [الأمان](#security) · [الاختبارات](#tests) · [الهيكل](#structure)
 
 > [!TIP]
-> **جرّب النسخة السحابية الآن:** [**مولّد السيرة الذاتية — نسخة المتصفح**](https://udhwv2073-cmd.github.io/cv-generator/) — نسخة تفاعلية كاملة تعمل داخل متصفحك (بدون خادم): القوالب الخمسة، المعاينة الحية، مطابقة الوظائف، والتصدير إلى HTML و PDF و Word.
+> **جرّب النسخة السحابية الآن:** [**مولّد السيرة الذاتية — نسخة المتصفح**](https://udhwv2073-cmd.github.io/) — نسخة تفاعلية كاملة تعمل داخل متصفحك (بدون خادم): القوالب الخمسة، المعاينة الحية، مطابقة الوظائف، والتصدير إلى HTML و PDF و Word.
 
 </div>
 
