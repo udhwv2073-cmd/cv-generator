@@ -9,6 +9,7 @@ __pycache__/
 # Data & Output
 my_cv.html
 my_cv.pdf
+*.pdf.sha256
 cv_data.json
 build/
 *.bak
