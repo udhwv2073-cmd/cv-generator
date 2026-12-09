@@ -1,0 +1,99 @@
+{
+  "template": "modern",
+  "primary_color": "#2b6cb0",
+  "name": "أحمد محمد",
+  "job_title": "مطور برمجيات",
+  "email": "ahmed@example.com",
+  "phone": "0501234567",
+  "photo": "",
+  "summary": "مطور ويب مهتم ببناء تطبيقات عربية سريعة وسهلة الاستخدام، بخبرة في Python وFlask وتصميم واجهات RTL.",
+  "skills": [
+    "Python",
+    "Flask",
+    "HTML/CSS",
+    "JavaScript",
+    "SQL",
+    "Git"
+  ],
+  "experience": [
+    {
+      "company": "شركة التقنية العربية",
+      "role": "مطور برمجيات",
+      "start": "2022",
+      "end": "",
+      "current": true,
+      "years": "2022 - حتى الآن",
+      "period": "2022 - حتى الآن",
+      "description": "بناء خدمات ويب وصيانة أنظمة داخلية مع تحسين الأداء."
+    },
+    {
+      "company": "مؤسسة النمو الرقمي",
+      "role": "مطور ويب",
+      "start": "2020",
+      "end": "2022",
+      "current": false,
+      "years": "2020 - 2022",
+      "period": "2020 - 2022",
+      "description": "تطوير صفحات ولوحات إدارة متجاوبة."
+    }
+  ],
+  "projects": [
+    {
+      "title": "منصة السيرة الذاتية",
+      "description": "تطبيق Flask لتوليد سيرة ذاتية عربية وتصديرها إلى HTML وPDF.",
+      "url": "https://github.com/example/cv-generator"
+    },
+    {
+      "title": "لوحة تحليلات",
+      "description": "لوحة متابعة مؤشرات الأداء مع تقارير قابلة للتصدير.",
+      "url": ""
+    }
+  ],
+  "education": [
+    {
+      "institution": "جامعة الملك سعود",
+      "degree": "بكالوريوس",
+      "field": "علوم الحاسب",
+      "years": "2016 - 2020",
+      "description": "مشروع تخرج في تطبيقات الويب."
+    }
+  ],
+  "certificates": [
+    {
+      "name": "AWS Certified Cloud Practitioner",
+      "issuer": "Amazon Web Services",
+      "year": "2024",
+      "url": "https://example.com/certificate"
+    }
+  ],
+  "languages": [
+    {
+      "name": "العربية",
+      "level": "اللغة الأم"
+    },
+    {
+      "name": "الإنجليزية",
+      "level": "متقدم"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/example"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/example"
+    }
+  ],
+  "section_order": [
+    "summary",
+    "skills",
+    "experience",
+    "projects",
+    "education",
+    "certificates",
+    "languages",
+    "links"
+  ]
+}

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="مولّد سيرة ذاتية عربي احترافي يعمل بالكامل في المتصفح: خمسة قوالب، معاينة حية، مطابقة وظيفية، وتصدير HTML و PDF و Word.">
+  <meta name="theme-color" content="#2b6cb0">
+  <title>مولّد السيرة الذاتية الاحترافي</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232b6cb0'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🎯</span>
+        <span>مولّد السيرة الذاتية</span>
+        <span class="badge">نسخة المتصفح</span>
+      </div>
+
+      <div class="top-actions" role="group" aria-label="إجراءات السيرة">
+        <button type="button" class="action-btn" id="downloadHtmlBtn" title="تنزيل ملف HTML للسيرة">📄 HTML</button>
+        <button type="button" class="action-btn primary" id="printPdfBtn" title="طباعة أو حفظ كـ PDF">🖨️ PDF</button>
+        <button type="button" class="action-btn" id="downloadWordBtn" title="تنزيل نسخة Word">📝 Word</button>
+        <button type="button" class="action-btn" id="exportJsonBtn" title="تصدير كل السير كنسخة احتياطية JSON">💾 تصدير JSON</button>
+        <button type="button" class="action-btn" id="importJsonBtn" title="استيراد نسخة احتياطية JSON">📥 استيراد</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <span class="save-status" id="saveStatus" aria-live="polite">جاهز</span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main class="editor">
+        <noscript>
+          <div class="card" style="border-color:#fecaca;background:#fff1f2;color:#991b1b;font-weight:700;">
+            هذا التطبيق يحتاج تفعيل JavaScript للعمل في المتصفح.
+          </div>
+        </noscript>
+
+        <section class="card" aria-label="إدارة السير الذاتية">
+          <div class="card-head">
+            <h2>📁 السير الذاتية</h2>
+            <span class="hint">محفوظة محليًا في متصفحك — يمكنك إنشاء أكثر من سيرة والتبديل بينها.</span>
+          </div>
+          <div class="profile-bar">
+            <div class="form-group">
+              <label for="profileSelect">السيرة الحالية</label>
+              <select id="profileSelect"></select>
+            </div>
+            <div class="form-group">
+              <label for="profileNameInput">اسم جديد (لإنشاء / نسخ / إعادة تسمية)</label>
+              <input type="text" id="profileNameInput" maxlength="80" placeholder="مثال: سيرة مطور">
+            </div>
+            <div class="profile-actions">
+              <button type="button" class="sub-btn" id="profileNewBtn">➕ جديدة</button>
+              <button type="button" class="sub-btn" id="profileDuplicateBtn">📄 نسخ الحالية</button>
+              <button type="button" class="sub-btn" id="profileRenameBtn">✏️ إعادة تسمية</button>
+              <button type="button" class="sub-btn danger-btn" id="profileDeleteBtn">🗑️ حذف</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="البيانات الأساسية">
+          <div class="card-head">
+            <h2>🧾 البيانات الأساسية</h2>
+            <span class="hint">تُحدَّث المعاينة تلقائيًا أثناء الكتابة.</span>
+          </div>
+          <div class="row">
+            <div class="form-group">
+              <label for="template">القالب</label>
+              <select id="template">
+                <option value="modern">عصري (Modern)</option>
+                <option value="classic">كلاسيكي (Classic)</option>
+                <option value="ats">متوافق مع ATS</option>
+                <option value="formal">رسمي (Formal)</option>
+                <option value="elegant">أنيق (Elegant)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="primaryColor">اللون الرئيسي</label>
+              <input type="color" id="primaryColor" value="#2b6cb0">
+            </div>
+          </div>
+          <div class="row">
+            <div class="form-group">
+              <label for="name">الاسم الكامل</label>
+              <input type="text" id="name" maxlength="200" autocomplete="name" placeholder="أحمد محمد">
+            </div>
+            <div class="form-group">
+              <label for="jobTitle">المسمى الوظيفي</label>
+              <input type="text" id="jobTitle" maxlength="200" placeholder="مطور برمجيات">
+            </div>
+          </div>
+          <div class="row">
+            <div class="form-group">
+              <label for="email">البريد الإلكتروني</label>
+              <input type="email" id="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+            </div>
+            <div class="form-group">
+              <label for="phone">رقم الهاتف</label>
+              <input type="text" id="phone" maxlength="50" autocomplete="tel" placeholder="+966 5X XXX XXXX">
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="الصورة الشخصية">
+          <h2>📸 الصورة الشخصية</h2>
+          <div class="photo-layout">
+            <div class="photo-preview" id="photoPreview" aria-label="معاينة الصورة">
+              <span aria-hidden="true">👤</span>
+            </div>
+            <div class="photo-controls">
+              <div class="form-group">
+                <label for="photoFile">رفع صورة من الجهاز (قصّ تلقائي إلى مربع)</label>
+                <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp">
+                <p class="hint">الحد الأقصى 8 ميجابايت — تُحفظ الصورة داخل بياناتك المحلية.</p>
+              </div>
+              <div class="form-group">
+                <label for="photoUrl">أو رابط صورة مباشر</label>
+                <input type="url" id="photoUrl" placeholder="https://example.com/photo.jpg" maxlength="1500000">
+              </div>
+              <div class="photo-buttons">
+                <button type="button" class="sub-btn danger-btn" id="removePhotoBtn">إزالة الصورة</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="الملخص والمهارات">
+          <div class="form-group">
+            <label for="summary">نبذة عني (الملخص)</label>
+            <textarea id="summary" maxlength="5000" placeholder="اكتب ملخصًا مهنيًا موجزًا يبرز خبرتك وأهدافك..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="skills">المهارات (افصل بينها بفاصلة)</label>
+            <input type="text" id="skills" maxlength="3000" placeholder="Python, Flask, تحليل البيانات, إدارة المشاريع">
+            <p class="hint">مثال: Python, Flask, SQL — تُعرض كشارات في القوالب.</p>
+          </div>
+        </section>
+
+        <section class="card" aria-label="الخبرات العملية">
+          <div class="card-head">
+            <h2>💼 الخبرات العملية</h2>
+            <button type="button" class="sub-btn" data-add="experience">➕ إضافة خبرة</button>
+          </div>
+          <div id="experience-container" class="dynamic-list" data-section="experience"></div>
+        </section>
+
+        <section class="card" aria-label="المشاريع">
+          <div class="card-head">
+            <h2>🛠️ المشاريع البارزة</h2>
+            <button type="button" class="sub-btn" data-add="projects">➕ إضافة مشروع</button>
+          </div>
+          <div id="projects-container" class="dynamic-list" data-section="projects"></div>
+        </section>
+
+        <section class="card" aria-label="التعليم">
+          <div class="card-head">
+            <h2>🎓 التعليم</h2>
+            <button type="button" class="sub-btn" data-add="education">➕ إضافة مؤهل</button>
+          </div>
+          <div id="education-container" class="dynamic-list" data-section="education"></div>
+        </section>
+
+        <section class="card" aria-label="الشهادات">
+          <div class="card-head">
+            <h2>📜 الشهادات</h2>
+            <button type="button" class="sub-btn" data-add="certificates">➕ إضافة شهادة</button>
+          </div>
+          <div id="certificates-container" class="dynamic-list" data-section="certificates"></div>
+        </section>
+
+        <section class="card" aria-label="اللغات">
+          <div class="card-head">
+            <h2>🌐 اللغات</h2>
+            <button type="button" class="sub-btn" data-add="languages">➕ إضافة لغة</button>
+          </div>
+          <datalist id="language-levels">
+            <option value="مبتدئ"></option>
+            <option value="متوسط"></option>
+            <option value="متقدم"></option>
+            <option value="إجادة تامة"></option>
+            <option value="لغة أم"></option>
+          </datalist>
+          <div id="languages-container" class="dynamic-list" data-section="languages"></div>
+        </section>
+
+        <section class="card" aria-label="الروابط">
+          <div class="card-head">
+            <h2>🔗 الروابط</h2>
+            <button type="button" class="sub-btn" data-add="links">➕ إضافة رابط</button>
+          </div>
+          <div id="links-container" class="dynamic-list" data-section="links"></div>
+        </section>
+
+        <details class="card">
+          <summary>🧩 ترتيب الأقسام وإظهارها</summary>
+          <p class="hint">أزل علامة أي قسم لإخفائه من السيرة، واستخدم الأسهم لتغيير ترتيبه.</p>
+          <div id="sectionOrderList"></div>
+        </details>
+
+        <details class="card">
+          <summary>🎯 مطابقة السيرة مع وصف وظيفي</summary>
+          <p class="hint">الصق الوصف الوظيفي لمعرفة الكلمات المغطاة والناقصة ودرجة كل قسم. التحليل يتم بالكامل داخل متصفحك.</p>
+          <div class="form-group">
+            <label for="jobDescription">الوصف الوظيفي</label>
+            <textarea id="jobDescription" maxlength="20000" placeholder="الصق الوصف الوظيفي هنا..."></textarea>
+          </div>
+          <button type="button" class="sub-btn" id="analyzeJobBtn">تحليل المطابقة</button>
+          <div id="jobMatchResults" hidden style="margin-top:14px;">
+            <div class="job-score"><strong id="jobScore">0%</strong><span class="hint" id="jobScoreText">تغطية الكلمات المفتاحية</span></div>
+            <div class="progress"><div id="jobProgress"></div></div>
+            <div style="margin-top:10px;">
+              <strong>حسب القسم:</strong>
+              <div id="sectionScores" style="margin-top:8px; display:grid; gap:7px;"></div>
+            </div>
+            <div style="margin-top:12px;"><strong>كلمات مطابقة:</strong><div class="chips" id="matchedKeywords"></div></div>
+            <div><strong>كلمات ناقصة:</strong><div class="chips" id="missingKeywords"></div></div>
+          </div>
+        </details>
+
+        <section class="card" aria-label="إعادة الضبط">
+          <div class="card-head">
+            <h2>🗂️ إدارة البيانات</h2>
+          </div>
+          <div class="danger-zone">
+            <button type="button" class="sub-btn" id="loadSampleBtn">✨ تحميل النموذج التجريبي</button>
+            <button type="button" class="sub-btn danger-btn" id="clearCvBtn">🗑️ سيرة جديدة فارغة</button>
+          </div>
+          <p class="hint">تغييراتك تُحفظ تلقائيًا في متصفحك فقط، ولا تُرسل إلى أي خادم. صدّر JSON للاحتفاظ بنسخة احتياطية.</p>
+        </section>
+
+        <p class="footer-note">
+          نسخة تعمل بالكامل في المتصفح من مشروع
+          <a href="https://github.com/udhwv2073-cmd/cv-generator" target="_blank" rel="noopener">cv-generator</a>
+          · بياناتك محلية ولا تغادر جهازك.
+        </p>
+      </main>
+
+      <aside class="preview-panel" id="previewPanel" aria-label="معاينة السيرة">
+        <div class="preview-head">
+          <strong>👁️ معاينة مباشرة</strong>
+          <span class="preview-status" id="previewStatus">جارٍ التحميل…</span>
+          <button type="button" class="sub-btn preview-close" id="closePreviewBtn">إغلاق</button>
+        </div>
+        <iframe id="previewFrame" title="معاينة السيرة الذاتية"></iframe>
+      </aside>
+    </div>
+  </div>
+
+  <button type="button" class="preview-fab" id="previewFab">👁️ معاينة</button>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- قوالب الصفوف الديناميكية -->
+  <template id="tpl-experience">
+    <div class="dynamic-item" draggable="true">
+      <div class="item-toolbar">
+        <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+          <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+          <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الخبرة">حذف</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>اسم الشركة</label><input type="text" data-field="company" maxlength="500" placeholder="اسم الشركة"></div>
+        <div class="form-group"><label>المسمى الوظيفي</label><input type="text" data-field="role" maxlength="500" placeholder="المسمى الوظيفي"></div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>من</label><input type="text" data-field="start" maxlength="100" placeholder="2022"></div>
+        <div class="form-group"><label>إلى</label><input type="text" data-field="end" maxlength="100" placeholder="2024"></div>
+        <div class="form-group"><label>الحالة</label>
+          <select data-field="current">
+            <option value="">انتهت</option>
+            <option value="1">حتى الآن</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>أو اكتب الفترة يدويًا</label><input type="text" data-field="years" maxlength="100" placeholder="2022 - 2024"></div>
+      <div class="form-group"><label>وصف المهام والإنجازات</label><textarea data-field="description" maxlength="2000" placeholder="اذكر المهام والنتائج القابلة للقياس..."></textarea></div>
+    </div>
+  </template>
+
+  <template id="tpl-projects">
+    <div class="dynamic-item" draggable="true">
+      <div class="item-toolbar">
+        <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+          <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+          <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف المشروع">حذف</button>
+        </div>
+      </div>
+      <div class="form-group"><label>عنوان المشروع</label><input type="text" data-field="title" maxlength="500" placeholder="عنوان المشروع"></div>
+      <div class="form-group"><label>وصف موجز</label><textarea data-field="description" maxlength="2000" placeholder="ما الذي بنيته وما النتيجة؟"></textarea></div>
+      <div class="form-group"><label>رابط المشروع (اختياري)</label><input type="url" data-field="url" maxlength="500" placeholder="https://github.com/..."></div>
+    </div>
+  </template>
+
+  <template id="tpl-education">
+    <div class="dynamic-item" draggable="true">
+      <div class="item-toolbar">
+        <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+          <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+          <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف المؤهل">حذف</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>الجامعة / المعهد</label><input type="text" data-field="institution" maxlength="500"></div>
+        <div class="form-group"><label>الدرجة العلمية</label><input type="text" data-field="degree" maxlength="500" placeholder="بكالوريوس"></div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>التخصص</label><input type="text" data-field="field" maxlength="500" placeholder="علوم الحاسب"></div>
+        <div class="form-group"><label>الفترة / سنة التخرج</label><input type="text" data-field="years" maxlength="100" placeholder="2018 - 2022"></div>
+      </div>
+      <div class="form-group"><label>تفاصيل إضافية (اختياري)</label><textarea data-field="description" maxlength="2000"></textarea></div>
+    </div>
+  </template>
+
+  <template id="tpl-certificates">
+    <div class="dynamic-item" draggable="true">
+      <div class="item-toolbar">
+        <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+          <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+          <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الشهادة">حذف</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>اسم الشهادة</label><input type="text" data-field="name" maxlength="500"></div>
+        <div class="form-group"><label>الجهة المانحة</label><input type="text" data-field="issuer" maxlength="500"></div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>السنة</label><input type="text" data-field="year" maxlength="100" placeholder="2024"></div>
+        <div class="form-group"><label>رابط التحقق (اختياري)</label><input type="url" data-field="url" maxlength="500"></div>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-languages">
+    <div class="dynamic-item" draggable="true">
+      <div class="item-toolbar">
+        <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+          <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+          <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف اللغة">حذف</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>اللغة</label><input type="text" data-field="name" maxlength="500" placeholder="الإنجليزية"></div>
+        <div class="form-group"><label>المستوى</label><input type="text" data-field="level" list="language-levels" maxlength="500"></div>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-links">
+    <div class="dynamic-item" draggable="true">
+      <div class="item-toolbar">
+        <span class="drag-handle" title="اسحب لإعادة الترتيب" aria-hidden="true">⋮⋮</span>
+        <div class="item-actions">
+          <button type="button" class="icon-btn" data-move="up" aria-label="تحريك لأعلى">↑</button>
+          <button type="button" class="icon-btn" data-move="down" aria-label="تحريك لأسفل">↓</button>
+          <button type="button" class="icon-btn danger-btn" data-remove aria-label="حذف الرابط">حذف</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group"><label>الوصف</label><input type="text" data-field="label" maxlength="500" placeholder="LinkedIn"></div>
+        <div class="form-group"><label>الرابط</label><input type="url" data-field="url" maxlength="500" placeholder="https://linkedin.com/in/..."></div>
+      </div>
+    </div>
+  </template>
+
+  <script src="js/nunjucks.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
